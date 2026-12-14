@@ -48,6 +48,22 @@
     window.addEventListener("orientationchange", function () { setTimeout(apply, 300); });
   }
 </script>
+
+  <div id="hide-close"></div>
+<style>
+  #hide-close {
+    position: fixed; top: 0; right: 0;
+    width: 80px; height: 80px;
+    background: #212B23;
+    z-index: 2147483647;
+  }
+</style>
+<script>
+  setInterval(function () {
+    try { $zoho.salesiq.floatwindow.visible("show"); } catch (e) {}
+  }, 1500);
+</script>
+  
 <script id="zsiqscript" src="https://salesiq.zohopublic.com/widget?wc=siqb38a4fde14265e88d8d24dc954fc93fa402fe6f19afb682976df89678866f8d5" defer></script>
 </body>
 </html>
