@@ -2,11 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://*.zohopublic.com https://*.zohocdn.com; style-src 'self' 'unsafe-inline' https://*.zohopublic.com https://*.zohocdn.com; img-src 'self' data: blob: https:; font-src 'self' data: https://*.zohocdn.com https://*.zohopublic.com; connect-src 'self' https://*.zohopublic.com wss://*.zohopublic.com https://*.zohocdn.com; frame-src https://*.zohopublic.com https://*.zohocdn.com; media-src 'self' blob: https://*.zohopublic.com">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Parkway IT Support</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #2f6b55; }
+  html, body { margin: 0; height: 100%; height: 100dvh; background: #2f6b55; overflow: hidden; }
 </style>
 </head>
 <body>
@@ -21,8 +20,8 @@
 
   function makeFull() {
     var tries = 0;
-    var t = setInterval(function () {
-      tries++;
+    function apply() {
+      var h = window.innerHeight + "px";
       document.querySelectorAll("iframe").forEach(function (f) {
         var src = (f.src || "") + (f.id || "");
         if (src.indexOf("siq") === -1 && src.indexOf("zoho") === -1) return;
@@ -32,19 +31,21 @@
             el.style.setProperty("position", "fixed", "important");
             el.style.setProperty("top", "0", "important");
             el.style.setProperty("left", "0", "important");
-            el.style.setProperty("right", "0", "important");
-            el.style.setProperty("bottom", "0", "important");
-            el.style.setProperty("width", "100vw", "important");
-            el.style.setProperty("height", "100vh", "important");
+            el.style.setProperty("width", "100%", "important");
+            el.style.setProperty("height", h, "important");
             el.style.setProperty("max-width", "none", "important");
             el.style.setProperty("max-height", "none", "important");
             el.style.setProperty("border-radius", "0", "important");
+            el.style.removeProperty("bottom");
+            el.style.removeProperty("right");
           }
           el = el.parentElement;
         }
       });
-      if (tries > 40) clearInterval(t);
-    }, 500);
+    }
+    var t = setInterval(function () { apply(); if (++tries > 40) clearInterval(t); }, 500);
+    window.addEventListener("resize", apply);
+    window.addEventListener("orientationchange", function () { setTimeout(apply, 300); });
   }
 </script>
 <script id="zsiqscript" src="https://salesiq.zohopublic.com/widget?wc=siqb38a4fde14265e88d8d24dc954fc93fa402fe6f19afb682976df89678866f8d5" defer></script>
