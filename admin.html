@@ -104,7 +104,7 @@
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbzuUEn9h7RFGw-Bxz_iYPoGaGKU4BVhDmCDM7qK7u2OCRCdOwqTXlCMw18R1HbpBGBW/exec";
 const MSG_LABELS = {
-  welcome:"Welcome", askName:"Ask name", askEmail:"Ask email", confirmUser:"Confirm saved user",
+  welcome:"Welcome", askEmail:"Ask email", confirmUser:"Confirm saved user",
   askIssue:"Ask issue", askLocation:"Ask location", askOtherLocation:"Ask typed location",
   askDetails:"Ask details", askUrgency:"Ask urgency", solved:"Solved by tips",
   success:"Request sent", failure:"Request failed"
@@ -130,7 +130,10 @@ async function login() {
     password = pw; cfg = j.config;
     try { sessionStorage.setItem("pw_admin", pw); } catch (e) {}
     showEditor();
-  } catch (e) { $("loginMsg").textContent = e.message; }
+  } catch (e) {
+    $("loginMsg").textContent = e.message;
+    try { sessionStorage.removeItem("pw_admin"); } catch (x) {}
+  }
   $("loginBtn").disabled = false;
 }
 function showEditor() {
