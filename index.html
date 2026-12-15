@@ -43,8 +43,8 @@
   <header>
     <img src="logo.png" alt="Parkway School" onerror="this.style.display='none'">
     <div>
-      <h1>Parkway IT Support</h1>
-      <p><span class="dot"></span>We typically reply within a few minutes</p>
+      <h1 id="title">Parkway IT Support</h1>
+      <p><span class="dot"></span><span id="subtitle">We typically reply within a few minutes</span></p>
     </div>
   </header>
   <div id="chat" aria-live="polite"></div>
@@ -57,24 +57,17 @@
 
 <script>
 // ===== Settings =====
-const API_URL = "https://script.google.com/macros/s/AKfycbzuUEn9h7RFGw-Bxz_iYPoGaGKU4BVhDmCDM7qK7u2OCRCdOwqTXlCMw18R1HbpBGBW/exec";
-const EMAIL_DOMAIN = "@parkway-edu.com";
+const API_URL = "PASTE_YOUR_APPS_SCRIPT_URL_HERE";
 
-const ISSUES = [
-  { k:"internet", t:"🌐 Internet / WiFi", tips:"Quick checks:\n• Turn WiFi off and on again\n• Make sure you're on the school network\n• Restart the device" },
-  { k:"outlook", t:"📧 Outlook issue", tips:"Quick checks:\n• Close Outlook and open it again\n• Try outlook.office.com in the browser\n• Check your internet connection" },
-  { k:"password", t:"🔑 Forgot password", tips:"Our team will reset it for you.\nMake sure you can reach your phone for verification." },
-  { k:"laptop", t:"💻 Laptop / PC issue", tips:"Quick checks:\n• Restart the device\n• Check the charger is connected\n• Note any error message on screen" },
-  { k:"panel", t:"🖥️ Active Panel issue", tips:"Quick checks:\n• Check the HDMI / USB cable is connected\n• Select the right input source on the panel\n• Turn the panel off and on again" },
-  { k:"classroom", t:"🏫 Classroom issue", tips:"" },
-  { k:"printer", t:"🖨️ Printer issue", tips:"Quick checks:\n• Check paper and toner\n• Make sure you chose the right printer\n• Clear any paper jam shown on the screen" },
-  { k:"teams", t:"👥 Teams issue", tips:"Quick checks:\n• Sign out of Teams and sign in again\n• Try teams.microsoft.com in the browser" },
-  { k:"onedrive", t:"☁️ OneDrive issue", tips:"Quick checks:\n• Check the OneDrive icon shows you're signed in\n• Make sure there's free space on the device" },
-  { k:"talia", t:"🎓 Talia LMS issue", tips:"Quick checks:\n• Try a different browser\n• Clear the browser cache and log in again" },
-  { k:"sound", t:"🔊 Sound / Mic issue", tips:"Quick checks:\n• Check the volume and mute buttons\n• Check the speaker / mic cable\n• Choose the right audio device in settings" },
-  { k:"other", t:"❓ Other", tips:"" }
-];
-const URGENCY = ["🔴 Urgent - class is stopped", "🟢 Normal"];
+// Fallback if the settings can't be loaded
+let CFG = {
+  settings: { title:"Parkway IT Support", subtitle:"We typically reply within a few minutes", domain:"@parkway-edu.com", allowOtherLocation:true, showTips:true, toEmail:"itsupport@parkway-edu.com" },
+  messages: { welcome:"👋 Welcome to Parkway IT Support!", askName:"What's your name?", askEmail:"Thanks {name}! What's your school email?", confirmUser:"Are you {name} ({email})?", askIssue:"What's the issue? 🛠️\nPick one below, or type your problem.", askLocation:"Where are you?", askOtherLocation:"Please type your location.", askDetails:"Tell us more about the problem.", askUrgency:"How urgent is it?", solved:"Great! 🎉 Glad it's working.", success:"✅ Your request has been received!", failure:"⚠️ Sorry, we couldn't send your request." },
+  issues: [{ t:"❓ Other", tips:"" }],
+  locations: [],
+  urgency: [{ t:"🔴 Urgent", urgent:true }, { t:"🟢 Normal", urgent:false }]
+};
+const OTHER_LOC = "📍 Other location";
 
 // ===== State =====
 const data = { name:"", email:"", issue:"", location:"", details:"", urgency:"" };
@@ -84,18 +77,17 @@ const input = document.getElementById("input");
 const sendBtn = document.getElementById("send");
 const micBtn = document.getElementById("mic");
 
-// Remember name/email on this device
 try {
   const saved = JSON.parse(localStorage.getItem("pw_it_user") || "{}");
   if (saved.name) data.name = saved.name;
   if (saved.email) data.email = saved.email;
 } catch (e) {}
 
+function msg(key) { return (CFG.messages[key] || "").replace("{name}", data.name).replace("{email}", data.email); }
 function scroll() { chat.scrollTop = chat.scrollHeight; }
 function add(text, who) {
   const d = document.createElement("div");
-  d.className = "msg " + who;
-  d.textContent = text;
+  d.className = "msg " + who; d.textContent = text;
   chat.appendChild(d); scroll();
 }
 function bot(text) {
@@ -125,60 +117,81 @@ function ask(placeholder, enabled = true) {
 
 // ===== Flow =====
 async function start() {
+  try {
+    const r = await fetch(API_URL + "?action=config");
+    const j = await r.json();
+    if (j.ok && j.config) CFG = j.config;
+  } catch (e) {}
+  document.getElementById("title").textContent = CFG.settings.title;
+  document.getElementById("subtitle").textContent = CFG.settings.subtitle;
+  document.title = CFG.settings.title;
+
   chat.innerHTML = "";
-  await bot("👋 Welcome to Parkway IT Support!\nI'll help you report your IT issue in less than a minute.");
+  await bot(msg("welcome"));
   if (data.name && data.email) {
-    await bot(`Are you ${data.name} (${data.email})?`);
+    await bot(msg("confirmUser"));
     ask("", false);
-    chips(["✅ Yes, that's me", "✏️ No, change"], async pick => {
+    chips(["✅ Yes, that's me", "✏️ No, change"], pick => {
       if (pick.startsWith("✅")) askIssue();
       else { data.name = ""; data.email = ""; askName(); }
     });
   } else askName();
 }
-async function askName() { step = "name"; await bot("What's your name?"); ask("Your full name"); }
-async function askEmail() { step = "email"; await bot(`Thanks ${data.name}! What's your school email?`); ask("name" + EMAIL_DOMAIN); }
+async function askName() { step = "name"; await bot(msg("askName")); ask("Your full name"); }
+async function askEmail() { step = "email"; await bot(msg("askEmail")); ask("name" + CFG.settings.domain); }
 async function askIssue() {
   step = "issue";
-  await bot("What's the issue? 🛠️\nPick one below, or type your problem in your own words.");
+  await bot(msg("askIssue"));
   ask("Or type your problem here...");
-  chips(ISSUES.map(i => i.t), pick => { clearChips(); data.issue = pick; showTips(); }, true);
+  chips(CFG.issues.map(i => i.t), pick => { clearChips(); data.issue = pick; showTips(); }, true);
 }
 async function showTips() {
-  const found = ISSUES.find(i => i.t === data.issue);
-  if (found && found.tips) {
+  const found = CFG.issues.find(i => i.t === data.issue);
+  if (CFG.settings.showTips && found && found.tips) {
     await bot(found.tips);
     ask("", false);
     chips(["👍 Solved, thanks!", "🙋 Still need help"], async pick => {
-      if (pick.startsWith("👍")) { await bot("Great! 🎉 Glad it's working. Come back any time."); restartBtn(); }
+      if (pick.startsWith("👍")) { await bot(msg("solved")); restartBtn(); }
       else askLocation();
     });
   } else askLocation();
 }
-async function askLocation() { step = "location"; await bot("Where are you? (Class / room / office)"); ask("e.g. Year 3 - Room 12"); }
-async function askDetails() { step = "details"; await bot("Tell us more about the problem.\nYou can type or tap 🎤 and speak."); ask("Describe the problem..."); }
+async function askLocation() {
+  step = "location";
+  await bot(msg("askLocation"));
+  const list = CFG.locations.slice();
+  if (CFG.settings.allowOtherLocation || !list.length) list.push(OTHER_LOC);
+  if (list.length === 1) return askOtherLocation();
+  ask("", false);
+  chips(list, pick => {
+    if (pick === OTHER_LOC) askOtherLocation();
+    else { data.location = pick; data.details ? askUrgency() : askDetails(); }
+  }, true);
+}
+async function askOtherLocation() { step = "location"; await bot(msg("askOtherLocation")); ask("e.g. Year 3 - Room 12"); }
+async function askDetails() { step = "details"; await bot(msg("askDetails")); ask("Describe the problem..."); }
 async function askUrgency() {
-  step = "urgency"; await bot("How urgent is it?"); ask("", false);
-  chips(URGENCY, pick => { data.urgency = pick; submit(); });
+  step = "urgency"; await bot(msg("askUrgency")); ask("", false);
+  chips(CFG.urgency.map(u => u.t), pick => { data.urgency = pick; submit(); });
 }
 
 async function onText(text) {
   text = text.trim(); if (!text) return;
   add(text, "me"); input.value = "";
   if (step === "name") {
-    if (text.length < 2) return bot("Please enter your name.");
+    if (text.length < 2) return bot(msg("askName"));
     data.name = text; askEmail();
   } else if (step === "email") {
-    const e = text.toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+$/.test(e) || !e.endsWith(EMAIL_DOMAIN))
-      return bot(`Please enter your school email (ending with ${EMAIL_DOMAIN}).`);
+    const e = text.toLowerCase(), dom = (CFG.settings.domain || "").toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+$/.test(e) || (dom && !e.endsWith(dom)))
+      return bot(`Please enter your school email (ending with ${CFG.settings.domain}).`);
     data.email = e;
     try { localStorage.setItem("pw_it_user", JSON.stringify({ name:data.name, email:data.email })); } catch (x) {}
     askIssue();
   } else if (step === "issue") {
     clearChips(); data.issue = "✍️ " + text; data.details = text; askLocation();
   } else if (step === "location") {
-    data.location = text; data.details ? askUrgency() : askDetails();
+    clearChips(); data.location = text; data.details ? askUrgency() : askDetails();
   } else if (step === "details") {
     data.details = text; askUrgency();
   }
@@ -191,9 +204,9 @@ async function submit() {
     const res = await fetch(API_URL, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body: JSON.stringify(data) });
     const out = await res.json();
     if (!out.ok) throw new Error(out.error || "Failed");
-    await bot("✅ Your request has been received!\nThe IT team will get back to you shortly.\nYou'll receive a confirmation email with your request number.");
+    await bot(msg("success"));
   } catch (e) {
-    await bot("⚠️ Sorry, we couldn't send your request.\nPlease try again, or email us at itsupport" + EMAIL_DOMAIN);
+    await bot(msg("failure"));
   }
   data.issue = ""; data.location = ""; data.details = ""; data.urgency = "";
   restartBtn();
@@ -208,7 +221,7 @@ input.addEventListener("keydown", e => { if (e.key === "Enter") onText(input.val
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (!SR) micBtn.style.display = "none";
 else {
-  const rec = new SR(); rec.lang = "ar-EG"; rec.interimResults = false;
+  const rec = new SR(); rec.interimResults = false;
   let on = false;
   micBtn.onclick = () => {
     if (on) { rec.stop(); return; }
