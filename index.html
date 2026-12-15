@@ -171,6 +171,7 @@ async function askLocation() {
 async function askOtherLocation() { step = "location"; await bot(msg("askOtherLocation")); ask("e.g. Year 3 - Room 12"); }
 async function askDetails() { step = "details"; await bot(msg("askDetails")); ask("Describe the problem..."); }
 async function askUrgency() {
+  if (!CFG.urgency || !CFG.urgency.length) return submit();
   step = "urgency"; await bot(msg("askUrgency")); ask("", false);
   chips(CFG.urgency.map(u => u.t), pick => { data.urgency = pick; submit(); });
 }
