@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>IT Chat Admin</title>
+<style>
+  :root { --dark:#212B23; --green:#475C4B; --sage:#7E9581; --cream:#F3F1E7; --bg:#F5F6F3; --line:#DDE3DC; --muted:#6B776D; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI",Roboto,Arial,sans-serif; background:var(--bg); color:#1F2A22; }
+  header { background:linear-gradient(135deg,var(--dark),var(--green)); color:#fff; padding:14px 20px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:18px; font-weight:600; }
+  main { max-width:900px; margin:0 auto; padding:20px 14px 90px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:16px; }
+  .card h2 { margin:0 0 12px; font-size:16px; color:var(--green); }
+  .hint { color:var(--muted); font-size:13px; margin:-6px 0 12px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  input[type=text], input[type=email], input[type=number], input[type=password], textarea { width:100%; border:1px solid #CBD5CC; border-radius:10px; padding:9px 11px; font:inherit; font-size:14px; background:#fff; }
+  textarea { min-height:64px; resize:vertical; }
+  input:focus, textarea:focus { outline:none; border-color:var(--green); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:0 16px; }
+  .check { display:flex; align-items:center; gap:8px; margin:12px 0 0; font-size:14px; color:#1F2A22; }
+  .item { border:1px solid var(--line); border-radius:12px; padding:10px; margin-bottom:10px; background:#FBFCFA; }
+  .item-top { display:flex; gap:6px; align-items:center; }
+  .item-top input[type=text] { flex:1; }
+  .item textarea { margin-top:8px; }
+  .btn { border:1px solid #CBD5CC; background:#fff; border-radius:10px; padding:8px 12px; font:inherit; font-size:14px; cursor:pointer; }
+  .btn:hover { background:var(--cream); }
+  .btn.icon { padding:6px 9px; }
+  .btn.primary { background:var(--green); color:#fff; border-color:var(--green); }
+  .btn.primary:hover { background:var(--dark); }
+  .btn.danger { color:#A33; }
+  .bar { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--line); padding:12px; display:flex; gap:10px; justify-content:center; z-index:5; }
+  #login { max-width:380px; margin:12vh auto; }
+  #status { font-size:14px; align-self:center; }
+  .ok { color:#2E7D4F; } .err { color:#B33; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header><h1>Parkway IT Chat · Admin</h1><button class="btn hidden" id="logoutBtn">Log out</button></header>
+
+<div id="login" class="card">
+  <h2>Sign in</h2>
+  <label for="pw">Admin password</label>
+  <input type="password" id="pw" autocomplete="current-password">
+  <p id="loginMsg" class="err"></p>
+  <button class="btn primary" id="loginBtn">Sign in</button>
+</div>
+
+<main id="editor" class="hidden">
+  <div class="card">
+    <h2>General</h2>
+    <div class="grid">
+      <div><label>Chat title</label><input type="text" data-s="title"></div>
+      <div><label>Subtitle</label><input type="text" data-s="subtitle"></div>
+      <div><label>Send requests to</label><input type="email" data-s="toEmail"></div>
+      <div><label>Allowed email domain</label><input type="text" data-s="domain"></div>
+      <div><label>Subject prefix (must match SDP E-mail Command)</label><input type="text" data-s="subjectPrefix"></div>
+      <div><label>Sender name</label><input type="text" data-s="senderName"></div>
+      <div><label>Max requests per person per hour</label><input type="number" min="1" data-s="maxPerHour"></div>
+    </div>
+    <label class="check"><input type="checkbox" data-s="showTips"> Show quick tips before opening a request</label>
+    <label class="check"><input type="checkbox" data-s="allowOtherLocation"> Allow "Other location" (typed)</label>
+    <label class="check"><input type="checkbox" data-s="hideCommands"> Hide SDP command lines in the request</label>
+  </div>
+
+  <div class="card">
+    <h2>Issue types</h2>
+    <p class="hint">Button text (start with an emoji) and optional quick tips shown before opening a request.</p>
+    <div id="issues"></div>
+    <button class="btn" id="addIssue">+ Add issue</button>
+  </div>
+
+  <div class="card">
+    <h2>Locations</h2>
+    <p class="hint">Shown as buttons when the teacher is asked "Where are you?".</p>
+    <div id="locations"></div>
+    <button class="btn" id="addLocation">+ Add location</button>
+  </div>
+
+  <div class="card">
+    <h2>Urgency options</h2>
+    <p class="hint">Tick "Urgent" to add [URGENT] to the request subject.</p>
+    <div id="urgency"></div>
+    <button class="btn" id="addUrgency">+ Add option</button>
+  </div>
+
+  <div class="card">
+    <h2>Bot messages</h2>
+    <p class="hint">You can use {name} and {email}.</p>
+    <div id="messages"></div>
+  </div>
+</main>
+
+<div class="bar hidden" id="bar">
+  <span id="status"></span>
+  <button class="btn danger" id="resetBtn">Reset to defaults</button>
+  <button class="btn primary" id="saveBtn">Save changes</button>
+</div>
+
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbzuUEn9h7RFGw-Bxz_iYPoGaGKU4BVhDmCDM7qK7u2OCRCdOwqTXlCMw18R1HbpBGBW/exec";
+const MSG_LABELS = {
+  welcome:"Welcome", askName:"Ask name", askEmail:"Ask email", confirmUser:"Confirm saved user",
+  askIssue:"Ask issue", askLocation:"Ask location", askOtherLocation:"Ask typed location",
+  askDetails:"Ask details", askUrgency:"Ask urgency", solved:"Solved by tips",
+  success:"Request sent", failure:"Request failed"
+};
+let cfg = null, password = "";
+const $ = id => document.getElementById(id);
+
+async function call(body) {
+  const r = await fetch(API_URL, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || "Failed");
+  return j;
+}
+function status(text, ok) { const s = $("status"); s.textContent = text; s.className = ok ? "ok" : "err"; }
+
+async function login() {
+  $("loginMsg").textContent = "";
+  const pw = $("pw").value;
+  if (!pw) { $("loginMsg").textContent = "Enter the password."; return; }
+  $("loginBtn").disabled = true;
+  try {
+    const j = await call({ action:"login", password: pw });
+    password = pw; cfg = j.config;
+    try { sessionStorage.setItem("pw_admin", pw); } catch (e) {}
+    showEditor();
+  } catch (e) { $("loginMsg").textContent = e.message; }
+  $("loginBtn").disabled = false;
+}
+function showEditor() {
+  $("login").classList.add("hidden");
+  $("editor").classList.remove("hidden"); $("bar").classList.remove("hidden"); $("logoutBtn").classList.remove("hidden");
+  render();
+}
+
+function render() {
+  document.querySelectorAll("[data-s]").forEach(el => {
+    const v = cfg.settings[el.dataset.s];
+    if (el.type === "checkbox") el.checked = !!v; else el.value = v ?? "";
+  });
+
+  const issues = $("issues"); issues.innerHTML = "";
+  cfg.issues.forEach((it, i) => {
+    const d = row(issues, i, cfg.issues);
+    const t = d.querySelector("input"); t.value = it.t; t.placeholder = "🖨️ Printer issue";
+    t.oninput = () => it.t = t.value;
+    const ta = document.createElement("textarea"); ta.value = it.tips || ""; ta.placeholder = "Quick tips (optional)";
+    ta.oninput = () => it.tips = ta.value; d.appendChild(ta);
+  });
+
+  const locs = $("locations"); locs.innerHTML = "";
+  cfg.locations.forEach((l, i) => {
+    const d = row(locs, i, cfg.locations);
+    const t = d.querySelector("input"); t.value = l; t.placeholder = "Year 3 - Room 12";
+    t.oninput = () => cfg.locations[i] = t.value;
+  });
+
+  const urg = $("urgency"); urg.innerHTML = "";
+  cfg.urgency.forEach((u, i) => {
+    const d = row(urg, i, cfg.urgency);
+    const t = d.querySelector("input"); t.value = u.t; t.oninput = () => u.t = t.value;
+    const c = document.createElement("label"); c.className = "check";
+    c.innerHTML = '<input type="checkbox"> Urgent';
+    const cb = c.querySelector("input"); cb.checked = !!u.urgent; cb.onchange = () => u.urgent = cb.checked;
+    d.appendChild(c);
+  });
+
+  const msgs = $("messages"); msgs.innerHTML = "";
+  Object.keys(MSG_LABELS).forEach(k => {
+    const l = document.createElement("label"); l.textContent = MSG_LABELS[k];
+    const ta = document.createElement("textarea"); ta.value = cfg.messages[k] || "";
+    ta.oninput = () => cfg.messages[k] = ta.value;
+    msgs.append(l, ta);
+  });
+}
+function row(parent, i, list) {
+  const d = document.createElement("div"); d.className = "item";
+  d.innerHTML = '<div class="item-top"><input type="text">' +
+    '<button class="btn icon" title="Move up">↑</button><button class="btn icon" title="Move down">↓</button>' +
+    '<button class="btn icon danger" title="Delete">✕</button></div>';
+  const [up, down, del] = d.querySelectorAll("button");
+  up.onclick = () => { if (i > 0) { [list[i-1], list[i]] = [list[i], list[i-1]]; render(); } };
+  down.onclick = () => { if (i < list.length - 1) { [list[i+1], list[i]] = [list[i], list[i+1]]; render(); } };
+  del.onclick = () => { if (confirm("Delete this item?")) { list.splice(i, 1); render(); } };
+  parent.appendChild(d); return d;
+}
+
+function collectSettings() {
+  document.querySelectorAll("[data-s]").forEach(el => {
+    const k = el.dataset.s;
+    cfg.settings[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) : el.value.trim();
+  });
+}
+function validate() {
+  if (!/^[^@\s]+@[^@\s]+$/.test(cfg.settings.toEmail)) return "Enter a valid 'Send requests to' email.";
+  if (!cfg.settings.subjectPrefix) return "Subject prefix can't be empty.";
+  cfg.issues = cfg.issues.filter(i => i.t.trim());
+  cfg.locations = cfg.locations.map(l => l.trim()).filter(Boolean);
+  cfg.urgency = cfg.urgency.filter(u => u.t.trim());
+  if (!cfg.issues.length) return "Add at least one issue type.";
+  if (!cfg.urgency.length) return "Add at least one urgency option.";
+  return "";
+}
+async function save() {
+  collectSettings();
+  const err = validate();
+  if (err) { status(err, false); return; }
+  $("saveBtn").disabled = true; status("Saving...", true);
+  try { await call({ action:"saveConfig", password, config: cfg }); status("Saved ✓ Changes are live in the chat.", true); render(); }
+  catch (e) { status(e.message, false); }
+  $("saveBtn").disabled = false;
+}
+async function reset() {
+  if (!confirm("Reset ALL bot settings to the defaults?")) return;
+  try { const j = await call({ action:"resetConfig", password }); cfg = j.config; render(); status("Reset to defaults ✓", true); }
+  catch (e) { status(e.message, false); }
+}
+
+$("loginBtn").onclick = login;
+$("pw").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
+$("saveBtn").onclick = save;
+$("resetBtn").onclick = reset;
+$("addIssue").onclick = () => { cfg.issues.push({ t:"", tips:"" }); render(); };
+$("addLocation").onclick = () => { cfg.locations.push(""); render(); };
+$("addUrgency").onclick = () => { cfg.urgency.push({ t:"", urgent:false }); render(); };
+$("logoutBtn").onclick = () => { try { sessionStorage.removeItem("pw_admin"); } catch (e) {} location.reload(); };
+
+try { const s = sessionStorage.getItem("pw_admin"); if (s) { $("pw").value = s; login(); } } catch (e) {}
+</script>
+</body>
+</html>
