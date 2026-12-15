@@ -82,7 +82,7 @@
 
   <div class="card">
     <h2>Urgency options</h2>
-    <p class="hint">Tick "Urgent" to add [URGENT] to the request subject.</p>
+    <p class="hint">Tick "Urgent" to add [URGENT] to the request subject. Delete all options to skip this question.</p>
     <div id="urgency"></div>
     <button class="btn" id="addUrgency">+ Add option</button>
   </div>
@@ -203,7 +203,6 @@ function validate() {
   cfg.locations = cfg.locations.map(l => l.trim()).filter(Boolean);
   cfg.urgency = cfg.urgency.filter(u => u.t.trim());
   if (!cfg.issues.length) return "Add at least one issue type.";
-  if (!cfg.urgency.length) return "Add at least one urgency option.";
   return "";
 }
 async function save() {
