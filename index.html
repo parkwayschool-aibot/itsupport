@@ -62,7 +62,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbzuUEn9h7RFGw-Bxz_iYPoG
 // Fallback if the settings can't be loaded
 let CFG = {
   settings: { title:"Parkway IT Support", subtitle:"We typically reply within a few minutes", domain:"@parkway-edu.com", allowOtherLocation:true, showTips:true, toEmail:"itsupport@parkway-edu.com" },
-  messages: { welcome:"👋 Welcome to Parkway IT Support!", askName:"What's your name?", askEmail:"Thanks {name}! What's your school email?", confirmUser:"Are you {name} ({email})?", askIssue:"What's the issue? 🛠️\nPick one below, or type your problem.", askLocation:"Where are you?", askOtherLocation:"Please type your location.", askDetails:"Tell us more about the problem.", askUrgency:"How urgent is it?", solved:"Great! 🎉 Glad it's working.", success:"✅ Your request has been received!", failure:"⚠️ Sorry, we couldn't send your request." },
+  messages: { welcome:"👋 Welcome to Parkway IT Support!", askName:"What's your name?", askEmail:"Please enter your school email to get started.", confirmUser:"Welcome back, {name}! Are you {email}?", askIssue:"What's the issue? 🛠️\nPick one below, or type your problem.", askLocation:"Where are you?", askOtherLocation:"Please type your location.", askDetails:"Tell us more about the problem.", askUrgency:"How urgent is it?", solved:"Great! 🎉 Glad it's working.", success:"✅ Your request has been received!", failure:"⚠️ Sorry, we couldn't send your request." },
   issues: [{ t:"❓ Other", tips:"" }],
   locations: [],
   urgency: [{ t:"🔴 Urgent", urgent:true }, { t:"🟢 Normal", urgent:false }]
@@ -71,7 +71,7 @@ const OTHER_LOC = "📍 Other location";
 
 // ===== State =====
 const data = { name:"", email:"", issue:"", location:"", details:"", urgency:"" };
-let step = "name";
+let step = "email";
 const chat = document.getElementById("chat");
 const input = document.getElementById("input");
 const sendBtn = document.getElementById("send");
@@ -83,7 +83,10 @@ try {
   if (saved.email) data.email = saved.email;
 } catch (e) {}
 
-function msg(key) { return (CFG.messages[key] || "").replace("{name}", data.name).replace("{email}", data.email); }
+function msg(key) {
+  if (key === "askEmail" && /\{name\}/.test(CFG.messages.askEmail || "")) return "Please enter your school email to get started.";
+  return (CFG.messages[key] || "").replace("{name}", data.name).replace("{email}", data.email);
+}
 function scroll() { chat.scrollTop = chat.scrollHeight; }
 function add(text, who) {
   const d = document.createElement("div");
@@ -133,11 +136,10 @@ async function start() {
     ask("", false);
     chips(["✅ Yes, that's me", "✏️ No, change"], pick => {
       if (pick.startsWith("✅")) askIssue();
-      else { data.name = ""; data.email = ""; askName(); }
+      else { data.name = ""; data.email = ""; askEmail(); }
     });
-  } else askName();
+  } else askEmail();
 }
-async function askName() { step = "name"; await bot(msg("askName")); ask("Your full name"); }
 async function askEmail() { step = "email"; await bot(msg("askEmail")); ask("name" + CFG.settings.domain); }
 async function askIssue() {
   step = "issue";
@@ -176,8 +178,9 @@ async function askUrgency() {
   chips(CFG.urgency.map(u => u.t), pick => { data.urgency = pick; submit(); });
 }
 
-function acceptEmail(e) {
+function acceptEmail(e, name) {
   data.email = e;
+  data.name = name || e.split("@")[0];
   try { localStorage.setItem("pw_it_user", JSON.stringify({ name:data.name, email:data.email })); } catch (x) {}
   askIssue();
 }
@@ -185,10 +188,7 @@ function acceptEmail(e) {
 async function onText(text) {
   text = text.trim(); if (!text) return;
   add(text, "me"); input.value = "";
-  if (step === "name") {
-    if (text.length < 2) return bot(msg("askName"));
-    data.name = text; askEmail();
-  } else if (step === "email") {
+  if (step === "email") {
     const e = text.toLowerCase(), dom = (CFG.settings.domain || "").toLowerCase();
     if (!/^[^@\s]+@[^@\s]+$/.test(e) || (dom && !e.endsWith(dom)))
       return bot(`Please enter your school email (ending with ${CFG.settings.domain}).`);
@@ -199,11 +199,11 @@ async function onText(text) {
       res = await r.json();
     } catch (x) {}
     if (!res.ok) { await bot(res.error || "Please try again."); return ask("name" + CFG.settings.domain); }
-    if (res.exists) return acceptEmail(e);
+    if (res.exists) return acceptEmail(e, res.name);
     if (res.suggestion) {
       await bot(`❓ Did you mean ${res.suggestion}?`);
       chips(["✅ Yes, that's me", "✏️ No, retype"], async pick => {
-        if (pick.startsWith("✅")) acceptEmail(res.suggestion);
+        if (pick.startsWith("✅")) acceptEmail(res.suggestion, res.suggestionName);
         else { await bot("Please type your school email again."); ask("name" + CFG.settings.domain); }
       });
     } else {
