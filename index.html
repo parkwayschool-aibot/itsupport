@@ -176,6 +176,12 @@ async function askUrgency() {
   chips(CFG.urgency.map(u => u.t), pick => { data.urgency = pick; submit(); });
 }
 
+function acceptEmail(e) {
+  data.email = e;
+  try { localStorage.setItem("pw_it_user", JSON.stringify({ name:data.name, email:data.email })); } catch (x) {}
+  askIssue();
+}
+
 async function onText(text) {
   text = text.trim(); if (!text) return;
   add(text, "me"); input.value = "";
@@ -186,9 +192,24 @@ async function onText(text) {
     const e = text.toLowerCase(), dom = (CFG.settings.domain || "").toLowerCase();
     if (!/^[^@\s]+@[^@\s]+$/.test(e) || (dom && !e.endsWith(dom)))
       return bot(`Please enter your school email (ending with ${CFG.settings.domain}).`);
-    data.email = e;
-    try { localStorage.setItem("pw_it_user", JSON.stringify({ name:data.name, email:data.email })); } catch (x) {}
-    askIssue();
+    ask("", false);
+    let res = { ok:true, exists:true };
+    try {
+      const r = await fetch(API_URL, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body: JSON.stringify({ action:"checkEmail", email:e }) });
+      res = await r.json();
+    } catch (x) {}
+    if (!res.ok) { await bot(res.error || "Please try again."); return ask("name" + CFG.settings.domain); }
+    if (res.exists) return acceptEmail(e);
+    if (res.suggestion) {
+      await bot(`❓ Did you mean ${res.suggestion}?`);
+      chips(["✅ Yes, that's me", "✏️ No, retype"], async pick => {
+        if (pick.startsWith("✅")) acceptEmail(res.suggestion);
+        else { await bot("Please type your school email again."); ask("name" + CFG.settings.domain); }
+      });
+    } else {
+      await bot(`This email isn't registered at Parkway. Please check it and try again.`);
+      ask("name" + CFG.settings.domain);
+    }
   } else if (step === "issue") {
     clearChips(); data.issue = "✍️ " + text; data.details = text; askLocation();
   } else if (step === "location") {
