@@ -1,1 +1,274 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#212B23">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Parkway IT Support</title>
+<style>
+  :root { --dark:#212B23; --green:#475C4B; --sage:#7E9581; --cream:#F3F1E7; --bg:#F5F6F3; --text:#1F2A22; --muted:#6B776D; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; height:100dvh; font-family:"Segoe UI", Roboto, Arial, sans-serif; background:var(--bg); color:var(--text); }
+  .app { display:flex; flex-direction:column; height:100%; max-width:560px; margin:0 auto; background:#fff; }
+  header { background:linear-gradient(135deg,var(--dark),var(--green) 70%,var(--sage)); color:#fff; padding:14px 16px; display:flex; align-items:center; gap:12px; }
+  header img { width:42px; height:42px; border-radius:50%; background:var(--cream); object-fit:contain; padding:3px; }
+  header h1 { margin:0; font-size:17px; font-weight:600; }
+  header p { margin:2px 0 0; font-size:12px; opacity:.85; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#8FE3A0; margin-right:5px; }
+  #chat { flex:1; overflow-y:auto; padding:16px 12px; display:flex; flex-direction:column; gap:10px; background:var(--bg); }
+  .msg { max-width:85%; padding:10px 13px; border-radius:16px; font-size:15px; line-height:1.5; white-space:pre-line; animation:in .2s ease; }
+  .bot { background:#fff; border:1px solid #E3E7E1; border-bottom-left-radius:4px; align-self:flex-start; }
+  .me { background:var(--green); color:#fff; border-bottom-right-radius:4px; align-self:flex-end; }
+  .chips { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; align-self:stretch; }
+  .chips.row { display:flex; flex-wrap:wrap; }
+  .chip { background:#fff; border:1px solid #CBD5CC; color:var(--text); border-radius:12px; padding:10px; font-size:14px; cursor:pointer; text-align:left; }
+  .chip:hover, .chip:active { background:var(--cream); border-color:var(--sage); }
+  .typing { display:flex; gap:4px; padding:12px 14px; }
+  .typing span { width:7px; height:7px; border-radius:50%; background:var(--sage); animation:b 1s infinite; }
+  .typing span:nth-child(2){animation-delay:.15s} .typing span:nth-child(3){animation-delay:.3s}
+  footer { padding:10px; border-top:1px solid #E3E7E1; background:#fff; display:flex; gap:8px; align-items:center; padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
+  footer input { flex:1; border:1px solid #CBD5CC; border-radius:22px; padding:11px 14px; font-size:15px; outline:none; }
+  footer input:focus { border-color:var(--green); }
+  footer button { width:44px; height:44px; border-radius:50%; border:0; background:var(--green); color:#fff; font-size:18px; cursor:pointer; flex-shrink:0; }
+  #mic.on { background:#B54848; }
+  footer button:disabled, footer input:disabled { opacity:.5; }
+  .hint { font-size:12px; color:var(--muted); align-self:center; }
+  @keyframes in { from{opacity:0; transform:translateY(6px)} to{opacity:1} }
+  @keyframes b { 0%,100%{opacity:.3} 50%{opacity:1} }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <img src="logo.png" alt="Parkway School" onerror="this.style.display='none'">
+    <div>
+      <h1 id="title">Parkway IT Support</h1>
+      <p><span class="dot"></span><span id="subtitle">We typically reply within a few minutes</span></p>
+    </div>
+  </header>
+  <div id="chat" aria-live="polite"></div>
+  <footer>
+    <button id="mic" title="Speak" aria-label="Speak">🎤</button>
+    <input id="input" placeholder="Type a message..." autocomplete="off">
+    <button id="send" aria-label="Send">➤</button>
+  </footer>
+</div>
+
+<script>
+// ===== Settings =====
+const API_URL = "PASTE_YOUR_APPS_SCRIPT_URL_HERE";
+
+// Fallback if the settings can't be loaded
+let CFG = {
+  settings: { title:"Parkway IT Support", subtitle:"We typically reply within a few minutes", domain:"@parkway-edu.com", allowOtherLocation:true, showTips:true, toEmail:"itsupport@parkway-edu.com" },
+  messages: { welcome:"👋 Welcome to Parkway IT Support!", askName:"What's your name?", askEmail:"Please enter your school email to get started.", confirmUser:"Welcome back, {name}! Are you {email}?", askIssue:"What's the issue? 🛠️\nPick one below, or type your problem.", askLocation:"Where are you?", askOtherLocation:"Please type your location.", askDetails:"Tell us more about the problem.", askUrgency:"How urgent is it?", solved:"Great! 🎉 Glad it's working.", success:"✅ Your request has been received!", failure:"⚠️ Sorry, we couldn't send your request." },
+  issues: [{ t:"❓ Other", tips:"" }],
+  locations: [],
+  urgency: [{ t:"🔴 Urgent", urgent:true }, { t:"🟢 Normal", urgent:false }]
+};
+const OTHER_LOC = "📍 Other location";
+const AGENT_BTN = "🤖 Let AI fix it on this PC";
+
+// ===== State =====
+const data = { name:"", email:"", issue:"", location:"", details:"", urgency:"" };
+let step = "email";
+const chat = document.getElementById("chat");
+const input = document.getElementById("input");
+const sendBtn = document.getElementById("send");
+const micBtn = document.getElementById("mic");
+
+try {
+  const saved = JSON.parse(localStorage.getItem("pw_it_user") || "{}");
+  if (saved.name) data.name = saved.name;
+  if (saved.email) data.email = saved.email;
+} catch (e) {}
+
+function msg(key) {
+  if (key === "askEmail" && /\{name\}/.test(CFG.messages.askEmail || "")) return "Please enter your school email to get started.";
+  return (CFG.messages[key] || "").replace("{name}", data.name).replace("{email}", data.email);
+}
+function scroll() { chat.scrollTop = chat.scrollHeight; }
+function add(text, who) {
+  const d = document.createElement("div");
+  d.className = "msg " + who; d.textContent = text;
+  chat.appendChild(d); scroll();
+}
+function bot(text) {
+  return new Promise(res => {
+    const t = document.createElement("div");
+    t.className = "msg bot typing"; t.innerHTML = "<span></span><span></span><span></span>";
+    chat.appendChild(t); scroll();
+    setTimeout(() => { t.remove(); add(text, "bot"); res(); }, 450);
+  });
+}
+function chips(list, onPick, grid) {
+  const box = document.createElement("div");
+  box.className = "chips" + (grid ? "" : " row");
+  list.forEach(item => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = item;
+    b.onclick = () => { box.remove(); add(item, "me"); onPick(item); };
+    box.appendChild(b);
+  });
+  chat.appendChild(box); scroll();
+}
+function clearChips() { document.querySelectorAll(".chips").forEach(c => c.remove()); }
+function ask(placeholder, enabled = true) {
+  input.placeholder = placeholder; input.disabled = !enabled; sendBtn.disabled = !enabled; micBtn.disabled = !enabled;
+  if (enabled) input.focus();
+}
+
+// ===== Flow =====
+async function start() {
+  try {
+    const r = await fetch(API_URL + "?action=config");
+    const j = await r.json();
+    if (j.ok && j.config) CFG = j.config;
+  } catch (e) {}
+  document.getElementById("title").textContent = CFG.settings.title;
+  document.getElementById("subtitle").textContent = CFG.settings.subtitle;
+  document.title = CFG.settings.title;
+
+  chat.innerHTML = "";
+  await bot(msg("welcome"));
+  if (data.name && data.email) {
+    await bot(msg("confirmUser"));
+    ask("", false);
+    chips(["✅ Yes, that's me", "✏️ No, change"], pick => {
+      if (pick.startsWith("✅")) askIssue();
+      else { data.name = ""; data.email = ""; askEmail(); }
+    });
+  } else askEmail();
+}
+async function askEmail() { step = "email"; await bot(msg("askEmail")); ask("name" + CFG.settings.domain); }
+async function askIssue() {
+  step = "issue";
+  await bot(msg("askIssue"));
+  ask("Or type your problem here...");
+  chips(CFG.issues.map(i => i.t), pick => { clearChips(); data.issue = pick; showTips(); }, true);
+}
+async function showTips() {
+  const found = CFG.issues.find(i => i.t === data.issue);
+  const canAgent = found && found.agent && /Windows/i.test(navigator.userAgent);
+  if ((CFG.settings.showTips && found && found.tips) || canAgent) {
+    if (found.tips && CFG.settings.showTips) await bot(found.tips);
+    const opts = [];
+    if (canAgent) { await bot("🤖 I can try to fix this on this PC while you watch."); opts.push(AGENT_BTN); }
+    opts.push("👍 Solved, thanks!", "🙋 Still need help");
+    ask("", false);
+    chips(opts, async pick => {
+      if (pick === AGENT_BTN) {
+        location.href = "parkwayai://fix/" + found.agent;
+        await bot("Starting the AI agent... Watch your screen. 👀\nIf nothing opens, the agent isn't installed on this PC yet.");
+        chips(["👍 Solved, thanks!", "🙋 Still need help"], async p2 => {
+          if (p2.startsWith("👍")) { await bot(msg("solved")); restartBtn(); }
+          else { data.details = "AI agent tried: " + found.agent + ". Not solved."; askLocation(); }
+        });
+      } else if (pick.startsWith("👍")) { await bot(msg("solved")); restartBtn(); }
+      else askLocation();
+    });
+  } else askLocation();
+}
+async function askLocation() {
+  step = "location";
+  await bot(msg("askLocation"));
+  const list = CFG.locations.slice();
+  if (CFG.settings.allowOtherLocation || !list.length) list.push(OTHER_LOC);
+  if (list.length === 1) return askOtherLocation();
+  ask("", false);
+  chips(list, pick => {
+    if (pick === OTHER_LOC) askOtherLocation();
+    else { data.location = pick; data.details ? askUrgency() : askDetails(); }
+  }, true);
+}
+async function askOtherLocation() { step = "location"; await bot(msg("askOtherLocation")); ask("e.g. Year 3 - Room 12"); }
+async function askDetails() { step = "details"; await bot(msg("askDetails")); ask("Describe the problem..."); }
+async function askUrgency() {
+  if (!CFG.urgency || !CFG.urgency.length) return submit();
+  step = "urgency"; await bot(msg("askUrgency")); ask("", false);
+  chips(CFG.urgency.map(u => u.t), pick => { data.urgency = pick; submit(); });
+}
+
+function acceptEmail(e, name) {
+  data.email = e;
+  data.name = name || e.split("@")[0];
+  try { localStorage.setItem("pw_it_user", JSON.stringify({ name:data.name, email:data.email })); } catch (x) {}
+  askIssue();
+}
+
+async function onText(text) {
+  text = text.trim(); if (!text) return;
+  add(text, "me"); input.value = "";
+  if (step === "email") {
+    const e = text.toLowerCase(), dom = (CFG.settings.domain || "").toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+$/.test(e) || (dom && !e.endsWith(dom)))
+      return bot(`Please enter your school email (ending with ${CFG.settings.domain}).`);
+    ask("", false);
+    let res = { ok:true, exists:true };
+    try {
+      const r = await fetch(API_URL, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body: JSON.stringify({ action:"checkEmail", email:e }) });
+      res = await r.json();
+    } catch (x) {}
+    if (!res.ok) { await bot(res.error || "Please try again."); return ask("name" + CFG.settings.domain); }
+    if (res.exists) return acceptEmail(e, res.name);
+    if (res.suggestion) {
+      await bot(`❓ Did you mean ${res.suggestion}?`);
+      chips(["✅ Yes, that's me", "✏️ No, retype"], async pick => {
+        if (pick.startsWith("✅")) acceptEmail(res.suggestion, res.suggestionName);
+        else { await bot("Please type your school email again."); ask("name" + CFG.settings.domain); }
+      });
+    } else {
+      await bot(`This email isn't registered at Parkway. Please check it and try again.`);
+      ask("name" + CFG.settings.domain);
+    }
+  } else if (step === "issue") {
+    clearChips(); data.issue = "✍️ " + text; data.details = text; askLocation();
+  } else if (step === "location") {
+    clearChips(); data.location = text; data.details ? askUrgency() : askDetails();
+  } else if (step === "details") {
+    data.details = text; askUrgency();
+  }
+}
+
+async function submit() {
+  step = "done"; ask("", false);
+  await bot("Sending your request... ⏳");
+  try {
+    const res = await fetch(API_URL, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body: JSON.stringify(data) });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || "Failed");
+    await bot(msg("success"));
+  } catch (e) {
+    await bot(msg("failure"));
+  }
+  data.issue = ""; data.location = ""; data.details = ""; data.urgency = "";
+  restartBtn();
+}
+function restartBtn() { ask("", false); chips(["➕ New request"], () => askIssue()); }
+
+// ===== Input =====
+sendBtn.onclick = () => onText(input.value);
+input.addEventListener("keydown", e => { if (e.key === "Enter") onText(input.value); });
+
+// ===== Voice (Chrome / Edge / Android) =====
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) micBtn.style.display = "none";
+else {
+  const rec = new SR(); rec.interimResults = false;
+  let on = false;
+  micBtn.onclick = () => {
+    if (on) { rec.stop(); return; }
+    rec.lang = /[a-z]/i.test(input.value) ? "en-US" : "ar-EG";
+    try { rec.start(); } catch (e) {}
+  };
+  rec.onstart = () => { on = true; micBtn.classList.add("on"); input.placeholder = "Listening..."; };
+  rec.onend = () => { on = false; micBtn.classList.remove("on"); };
+  rec.onresult = e => { input.value = (input.value + " " + e.results[0][0].transcript).trim(); input.focus(); };
+}
+
+start();
+</script>
+</body>
+</html>
