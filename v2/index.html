@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -58,7 +57,7 @@
 
 <script>
 // ===== Settings =====
-const API_URL = "https://script.google.com/macros/s/AKfycbwkbO_rIgyYWZx3TQYJVkwPaRBAFZKRgMi1k71qwROo4FSohGraTwSgIudvkpYBTfhtMg/exec";
+const API_URL = "PASTE_YOUR_APPS_SCRIPT_URL_HERE";
 
 // Fallback if the settings can't be loaded
 let CFG = {
@@ -70,6 +69,8 @@ let CFG = {
 };
 const OTHER_LOC = "📍 Other location";
 const AGENT_BTN = "🤖 Let AI fix it on this PC";
+const CHAT_BTN = "🤖 Talk to the AI agent (fix it on this PC)";
+const IS_WIN = /Windows/i.test(navigator.userAgent);
 
 // ===== State =====
 const data = { name:"", email:"", issue:"", location:"", details:"", urgency:"" };
@@ -147,11 +148,26 @@ async function askIssue() {
   step = "issue";
   await bot(msg("askIssue"));
   ask("Or type your problem here...");
-  chips(CFG.issues.map(i => i.t), pick => { clearChips(); data.issue = pick; showTips(); }, true);
+  const list = CFG.issues.map(i => i.t);
+  if (IS_WIN && CFG.settings.agentChat !== false) list.push(CHAT_BTN);
+  chips(list, pick => {
+    clearChips();
+    if (pick === CHAT_BTN) return openAgentChat();
+    data.issue = pick; showTips();
+  }, true);
+}
+async function openAgentChat() {
+  location.href = "parkwayai://chat";
+  await bot("Opening the AI agent... 🤖\nTell it your problem, then watch it fix it on your screen.\n" +
+            "If nothing opens, the agent isn't installed on this PC yet — pick your issue above instead.");
+  chips(["👍 Solved, thanks!", "🙋 Still need help"], async p => {
+    if (p.startsWith("👍")) { await bot(msg("solved")); restartBtn(); }
+    else { data.issue = "AI agent couldn't fix it"; data.details = "Teacher used the AI agent chat. Not solved."; askLocation(); }
+  });
 }
 async function showTips() {
   const found = CFG.issues.find(i => i.t === data.issue);
-  const canAgent = found && found.agent && /Windows/i.test(navigator.userAgent);
+  const canAgent = found && found.agent && IS_WIN;
   if ((CFG.settings.showTips && found && found.tips) || canAgent) {
     if (found.tips && CFG.settings.showTips) await bot(found.tips);
     const opts = [];
@@ -160,7 +176,7 @@ async function showTips() {
     ask("", false);
     chips(opts, async pick => {
       if (pick === AGENT_BTN) {
-        location.href = "parkwayai://fix/" + found.agent;
+        location.href = found.agent === "chat" ? "parkwayai://chat" : "parkwayai://fix/" + found.agent;
         await bot("Starting the AI agent... Watch your screen. 👀\nIf nothing opens, the agent isn't installed on this PC yet.");
         chips(["👍 Solved, thanks!", "🙋 Still need help"], async p2 => {
           if (p2.startsWith("👍")) { await bot(msg("solved")); restartBtn(); }
