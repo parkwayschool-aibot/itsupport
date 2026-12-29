@@ -35,6 +35,19 @@
   #login { max-width:380px; margin:12vh auto; }
   #status { font-size:14px; align-self:center; }
   .ok { color:#2E7D4F; } .err { color:#B33; }
+  .tools { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  .tools input { flex:1; min-width:180px; width:auto; } .tools select { border:1px solid #CBD5CC; border-radius:10px; padding:8px; font:inherit; font-size:14px; background:#fff; }
+  .sums { display:flex; flex-wrap:wrap; gap:6px 22px; margin-bottom:14px; font-size:14px; color:var(--muted); } .sums b { color:#1F2A22; font-size:19px; margin-inline-end:5px; }
+  #sessions { max-height:620px; overflow-y:auto; border-top:1px solid var(--line); }
+  .ses { border-bottom:1px solid var(--line); } .ses summary { display:grid; grid-template-columns:112px 1fr auto; gap:12px; align-items:start; padding:11px 4px; cursor:pointer; list-style:none; font-size:14px; }
+  .ses summary::-webkit-details-marker { display:none; } .ses summary:hover, .ses[open] summary { background:#F7F8F5; }
+  .ses .when { color:var(--muted); font-size:12.5px; } .ses .req { unicode-bidi:plaintext; text-align:start; overflow-wrap:anywhere; } .ses .who { color:var(--muted); font-size:12.5px; }
+  .tag { font-size:12.5px; border-radius:20px; padding:3px 10px; white-space:nowrap; background:#ECEEEA; color:#4A554C; }
+  .tag.good { background:#DFF0E3; color:#24663F; } .tag.bad { background:#F8E1DF; color:#96332C; } .tag.wait { background:#FBF0D6; color:#76560F; }
+  .more { padding:4px 4px 16px; font-size:14px; } .more h3 { font-size:13px; margin:12px 0 4px; color:var(--green); }
+  .more .txt, .more li { white-space:pre-wrap; unicode-bidi:plaintext; text-align:start; overflow-wrap:anywhere; } .more ol { margin:0; padding-inline-start:26px; }
+  .more .blocked { color:#96332C; }
+  @media (max-width:560px) { .ses summary { grid-template-columns:1fr auto; } .ses .when { grid-column:1/-1; } }
   .hidden { display:none; }
 </style>
 </head>
@@ -50,6 +63,20 @@
 </div>
 
 <main id="editor" class="hidden">
+  <div class="card">
+    <h2>📋 AI agent session log</h2>
+    <p class="hint">Every request: what the problem was, whether it was solved, and each step the agent did. Kept for 90 days.</p>
+    <div class="sums" id="sums"></div>
+    <div class="tools">
+      <input type="text" id="logFind" placeholder="Search by name, PC or problem" aria-label="Search the log">
+      <select id="logState" aria-label="Result"><option value="">All results</option></select>
+      <button class="btn" id="loadLogs">↻ Refresh</button>
+      <button class="btn" id="csvLogs">⬇ Excel (CSV)</button>
+      <a class="btn" id="sheetLogs" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Open sheet</a>
+    </div>
+    <div id="sessions"></div>
+  </div>
+
   <div class="card">
     <h2>General</h2>
     <div class="grid">
@@ -156,7 +183,51 @@ async function login() {
 function showEditor() {
   $("login").classList.add("hidden");
   $("editor").classList.remove("hidden"); $("bar").classList.remove("hidden"); $("logoutBtn").classList.remove("hidden");
-  render(); loadPending();
+  render(); loadPending(); loadLogs();
+}
+let logs = [];
+const STATES = { solved:["Solved","good"], "not solved":["Not solved","bad"], "sent to IT":["Needs IT","bad"], failed:["Failed","bad"],
+                 stopped:["Stopped","wait"], "no answer":["Done, not confirmed","wait"], open:["Not finished","wait"] };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+async function loadLogs() {
+  const box = $("sessions"); box.replaceChildren(el("p", "hint", "Loading..."));
+  try { const j = await call({ action:"getSessions", password }); logs = j.sessions || []; $("sheetLogs").href = j.sheet; }
+  catch (e) { box.replaceChildren(el("p", "err", e.message)); return; }
+  drawLogs();
+}
+function shownLogs() {
+  const q = $("logFind").value.trim().toLowerCase(), s = $("logState").value;
+  return logs.filter(x => (!s || x.outcome === s) && (!q || (x.user + " " + x.pc + " " + x.request + " " + x.result).toLowerCase().includes(q)));
+}
+function drawLogs() {
+  const list = shownLogs(), count = k => list.filter(x => x.outcome === k).length;
+  const timed = list.filter(x => Number(x.seconds) > 0), avg = timed.length ? Math.round(timed.reduce((a, x) => a + Number(x.seconds), 0) / timed.length) : 0;
+  $("sums").replaceChildren(...[[list.length, "requests"], [count("solved"), "solved"], [count("not solved") + count("failed"), "not solved"], [count("sent to IT"), "needed IT"], [avg + "s", "average time"]]
+    .map(([n, t]) => { const d = el("span"); d.append(el("b", "", n), t); return d; }));
+  const box = $("sessions"); box.replaceChildren();
+  if (!list.length) box.append(el("p", "hint", logs.length ? "Nothing matches your search." : "No sessions yet."));
+  list.forEach(x => {
+    const st = STATES[x.outcome] || [x.outcome, ""], d = el("details", "ses"), s = el("summary"), mid = el("div");
+    mid.append(el("div", "req", x.request), el("div", "who", x.user + " · " + x.pc)); s.append(el("span", "when", x.time), mid, el("span", "tag " + st[1], st[0])); d.append(s);
+    d.addEventListener("toggle", () => {
+      if (!d.open || d.children.length > 1) return;
+      const m = el("div", "more");
+      if (x.result) m.append(el("h3", "", "Result"), el("div", "txt", x.result));
+      m.append(el("h3", "", "Steps"));
+      const steps = x.steps.split("\n").filter(Boolean);
+      if (steps.length) { const o = el("ol"); steps.forEach(t => o.append(el("li", /BLOCKED|said NO/.test(t) ? "blocked" : "", t))); m.append(o); } else m.append(el("div", "txt", "The agent did nothing on the screen."));
+      if (x.chat) m.append(el("h3", "", "Conversation"), el("div", "txt", x.chat));
+      m.append(el("p", "who", [x.seconds && x.seconds + " sec", x.calls && x.calls + " AI calls", x.mode && (x.mode === "read" ? "read only" : "change mode")].filter(Boolean).join(" · ")));
+      d.append(m);
+    });
+    box.append(d);
+  });
+}
+function csvLogs() {
+  const cols = ["time", "user", "pc", "request", "outcome", "result", "mode", "seconds", "calls", "steps", "chat"];
+  const safe = v => '"' + (/^[=+\-@\t]/.test(v) ? "'" + v : v).replace(/"/g, '""') + '"';
+  const a = el("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + [cols.join(",")].concat(shownLogs().map(x => cols.map(c => safe(x[c] || "")).join(","))).join("\r\n")], { type:"text/csv" }));
+  a.download = "ai-agent-log.csv"; a.click(); URL.revokeObjectURL(a.href);
 }
 let pending = [];
 async function loadPending() {
@@ -286,6 +357,8 @@ $("addIssue").onclick = () => { cfg.issues.push({ t:"", tips:"" }); render(); };
 $("addLocation").onclick = () => { cfg.locations.push(""); render(); };
 $("addSkill").onclick = () => { cfg.skills = cfg.skills || []; cfg.skills.push({ name:"", when:"", steps:"" }); render(); };
 $("loadPending").onclick = loadPending;
+Object.keys(STATES).forEach(k => $("logState").append(new Option(STATES[k][0], k)));
+$("loadLogs").onclick = loadLogs; $("csvLogs").onclick = csvLogs; $("logFind").oninput = drawLogs; $("logState").onchange = drawLogs;
 $("addUrgency").onclick = () => { cfg.urgency.push({ t:"", urgent:false }); render(); };
 $("logoutBtn").onclick = () => { try { sessionStorage.removeItem("pw_admin"); } catch (e) {} location.reload(); };
 
