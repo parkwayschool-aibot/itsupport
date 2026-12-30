@@ -8,7 +8,8 @@ import tkinter as tk
 import yaml
 from openai import OpenAI
 
-VERSION = 2026123003                              # raise this number in every new version, PCs update only to a higher one
+VERSION = 2026123005                              # raise this number in every new version, PCs update only to a higher one
+BASE = os.path.dirname(os.path.abspath(__file__))
 UFO = r"C:\ParkwayAI\UFO"
 PY = r"C:\ParkwayAI\python\python.exe"            # portable Python (deployed copy)
 if not os.path.exists(PY): PY = os.path.join(UFO, ".venv", "Scripts", "python.exe")
@@ -922,7 +923,7 @@ def already_open():
     return r == "parkway:" + os.environ.get("USERNAME", "")
 
 
-ICO = os.path.join(BASE, "parkway-2.ico")
+ICO = os.path.join(BASE, "parkway-3.ico")
 
 
 def make_icon():
@@ -934,9 +935,9 @@ def shortcut():
     """PCs that update by themselves: replace the old Desktop shortcut with the school icon and name, once."""
     if os.name != "nt" or os.path.exists(ICO): return
     make_icon()
-    script = ("$ErrorActionPreference='Stop'; $d=[Environment]::GetFolderPath('Desktop'); $old=\"$d\\IT Assistant.lnk\"; if (-not (Test-Path $old)) { exit 0 }; "
-              "$l=(New-Object -ComObject WScript.Shell).CreateShortcut(\"$d\\$env:PW_NAME.lnk\"); $l.TargetPath=$env:PW_EXE; "
-              "$l.Arguments='\"'+$env:PW_START+'\"'; $l.WorkingDirectory=$env:PW_BASE; $l.IconLocation=$env:PW_ICO; $l.Save(); Remove-Item $old")
+    script = ("$ErrorActionPreference='Stop'; $d=[Environment]::GetFolderPath('Desktop'); $old=\"$d\\IT Assistant.lnk\"; $new=\"$d\\$env:PW_NAME.lnk\"; if (-not ((Test-Path $old) -or (Test-Path $new))) { exit 0 }; "
+              "$l=(New-Object -ComObject WScript.Shell).CreateShortcut($new); $l.TargetPath=$env:PW_EXE; "
+              "$l.Arguments='\"'+$env:PW_START+'\"'; $l.WorkingDirectory=$env:PW_BASE; $l.IconLocation=$env:PW_ICO; $l.Save(); Remove-Item $old -ErrorAction SilentlyContinue; ie4uinit.exe -show")
     env = dict(os.environ, PW_NAME=NAME, PW_BASE=BASE, PW_ICO=ICO, PW_START=os.path.join(BASE, "launch.py"),
                PW_EXE=os.path.join(os.path.dirname(sys.executable), "pythonw.exe"))
     r = subprocess.run(["powershell", "-NoProfile", "-Command", "-"], input=script + "\n", text=True, env=env, creationflags=0x08000000, timeout=30)
