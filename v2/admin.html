@@ -36,7 +36,7 @@
   #status { font-size:14px; align-self:center; }
   .ok { color:#2E7D4F; } .err { color:#B33; }
   .tools { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
-  .tools input { flex:1; min-width:180px; width:auto; } .tools select { border:1px solid #CBD5CC; border-radius:10px; padding:8px; font:inherit; font-size:14px; background:#fff; }
+  .tools input { flex:1; min-width:180px; border:1px solid #CBD5CC; border-radius:10px; padding:9px 11px; font:inherit; font-size:14px; } .tools select { border:1px solid #CBD5CC; border-radius:10px; padding:8px; font:inherit; font-size:14px; background:#fff; }
   .sums { display:flex; flex-wrap:wrap; gap:6px 22px; margin-bottom:14px; font-size:14px; color:var(--muted); } .sums b { color:#1F2A22; font-size:19px; margin-inline-end:5px; }
   #sessions { max-height:620px; overflow-y:auto; border-top:1px solid var(--line); }
   .ses { border-bottom:1px solid var(--line); } .ses summary { display:grid; grid-template-columns:112px 1fr auto; gap:12px; align-items:start; padding:11px 4px; cursor:pointer; list-style:none; font-size:14px; }
@@ -68,7 +68,7 @@
     <p class="hint">Every request: what the problem was, whether it was solved, and each step the agent did. Kept for 90 days.</p>
     <div class="sums" id="sums"></div>
     <div class="tools">
-      <input type="text" id="logFind" placeholder="Search by name, PC or problem" aria-label="Search the log">
+      <input type="search" id="logFind" name="log-search" autocomplete="off" placeholder="Search by name, PC or problem" aria-label="Search the log">
       <select id="logState" aria-label="Result"><option value="">All results</option></select>
       <button class="btn" id="loadLogs">↻ Refresh</button>
       <button class="btn" id="csvLogs">⬇ Excel (CSV)</button>
@@ -183,7 +183,7 @@ async function login() {
 function showEditor() {
   $("login").classList.add("hidden");
   $("editor").classList.remove("hidden"); $("bar").classList.remove("hidden"); $("logoutBtn").classList.remove("hidden");
-  render(); loadPending(); loadLogs();
+  render(); loadPending(); $("logFind").value = ""; $("logState").value = ""; loadLogs();
 }
 let logs = [];
 const STATES = { solved:["Solved","good"], "not solved":["Not solved","bad"], "sent to IT":["Needs IT","bad"], failed:["Failed","bad"],
