@@ -48,11 +48,23 @@
   .more .txt, .more li { white-space:pre-wrap; unicode-bidi:plaintext; text-align:start; overflow-wrap:anywhere; } .more ol { margin:0; padding-inline-start:26px; }
   .more .blocked { color:#96332C; }
   @media (max-width:560px) { .ses summary { grid-template-columns:1fr auto; } .ses .when { grid-column:1/-1; } }
-  .hidden { display:none; }
+  #side { position:fixed; top:63px; bottom:0; left:0; width:214px; background:#fff; border-right:1px solid var(--line); padding:14px 10px; overflow-y:auto; }
+  #side p { margin:14px 12px 6px; font-size:12.5px; color:var(--muted); } #side p:first-child { margin-top:2px; }
+  #side button { display:flex; justify-content:space-between; align-items:center; width:100%; border:0; background:none; font:inherit; font-size:14.5px; text-align:left; padding:10px 12px; border-radius:10px; cursor:pointer; color:#1F2A22; white-space:nowrap; }
+  #side button:hover { background:#F2F4F0; } #side button[aria-current] { background:var(--green); color:#fff; font-weight:600; }
+  .num:not(:empty) { font-size:12px; background:#E6EBE4; color:#33463A; border-radius:20px; padding:1px 8px; font-weight:600; }
+  main { margin-left:max(214px, calc(50vw - 343px)); margin-right:auto; } .bar { left:214px; } .tab:not(.on) { display:none; }
+  #devices { border-top:1px solid var(--line); } #devices .ses summary { grid-template-columns:minmax(150px,1.3fr) minmax(110px,1fr) minmax(110px,1fr) 116px; align-items:center; }
+  #devices .tag { justify-self:end; }
+  .pcname { font-weight:600; overflow-wrap:anywhere; } .pcname::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; background:#B9C1BA; margin-right:9px; } .on-line .pcname::before { background:#3AA564; }
+  .facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px 20px; margin:6px 0 12px 18px; } .facts dt { font-size:12.5px; color:var(--muted); } .facts dd { margin:0; overflow-wrap:anywhere; }
+  @media (max-width:800px) { #side { position:sticky; top:63px; width:auto; bottom:auto; display:flex; overflow-x:auto; border-right:0; border-bottom:1px solid var(--line); padding:8px; z-index:4; gap:4px; } #side p { display:none; } #side button { width:auto; gap:6px; }
+    main { margin-left:auto; } .bar { left:0; } #devices .ses summary { grid-template-columns:1fr 116px; gap:4px 12px; } #devices .ses summary > :nth-child(2) { text-align:right; } #devices .ses .when { grid-column:auto; } }
+  .hidden, #side.hidden { display:none; }
 </style>
 </head>
 <body>
-<header><h1>Parkway IT Chat · Admin</h1><button class="btn hidden" id="logoutBtn">Log out</button></header>
+<header><h1>Parkway IT Admin</h1><button class="btn hidden" id="logoutBtn">Log out</button></header>
 
 <div id="login" class="card">
   <h2>Sign in</h2>
@@ -62,9 +74,22 @@
   <button class="btn primary" id="loginBtn">Sign in</button>
 </div>
 
+<nav id="side" class="hidden" aria-label="Admin pages"><p>AI agent</p><button data-go="agents">Agents<span class="num" id="n-agents"></span></button><button data-go="log">Session log</button><button data-go="teach">Teach requests<span class="num" id="n-teach"></span></button><button data-go="skills-tab">Skills</button><p>IT chat bot</p><button data-go="general">General</button><button data-go="issues">Issue types</button><button data-go="places">Locations</button><button data-go="urgency">Urgency</button><button data-go="messages-tab">Messages</button></nav>
 <main id="editor" class="hidden">
-  <div class="card">
-    <h2>📋 AI agent session log</h2>
+  <div class="card tab" data-tab="agents">
+    <h2>Agents</h2>
+    <p class="hint">Every PC that has the AI agent. Online = the PC was on and connected in the last 25 minutes.</p>
+    <div class="sums" id="devSums"></div>
+    <div class="tools">
+      <input type="search" id="devFind" name="dev-search" autocomplete="off" placeholder="Search by PC, teacher or model" aria-label="Search the agents">
+      <select id="devState" aria-label="State"><option value="">All PCs</option><option value="online">Online</option><option value="offline">Offline</option><option value="old">Needs update</option><option value="failed">Setup problem</option></select>
+      <button class="btn" id="loadDevs">↻ Refresh</button>
+      <button class="btn" id="csvDevs">⬇ Excel (CSV)</button>
+    </div>
+    <div id="devices"></div>
+  </div>
+  <div class="card tab" data-tab="log">
+    <h2>AI agent session log</h2>
     <p class="hint">Every request: what the problem was, whether it was solved, and each step the agent did. Kept for 90 days.</p>
     <div class="sums" id="sums"></div>
     <div class="tools">
@@ -77,7 +102,7 @@
     <div id="sessions"></div>
   </div>
 
-  <div class="card">
+  <div class="card tab" data-tab="general">
     <h2>General</h2>
     <div class="grid">
       <div><label>Chat title</label><input type="text" data-s="title"></div>
@@ -94,37 +119,37 @@
     <label class="check"><input type="checkbox" data-s="verifyEmails"> Check that the email exists in Microsoft 365</label>
   </div>
 
-  <div class="card">
+  <div class="card tab" data-tab="issues">
     <h2>Issue types</h2>
     <p class="hint">Button text (start with an emoji) and optional quick tips shown before opening a request.</p>
     <div id="issues"></div>
     <button class="btn" id="addIssue">+ Add issue</button>
   </div>
 
-  <div class="card">
+  <div class="card tab" data-tab="places">
     <h2>Locations</h2>
     <p class="hint">Shown as buttons when the teacher is asked "Where are you?".</p>
     <div id="locations"></div>
     <button class="btn" id="addLocation">+ Add location</button>
   </div>
 
-  <div class="card">
+  <div class="card tab" data-tab="urgency">
     <h2>Urgency options</h2>
     <p class="hint">Tick "Urgent" to add [URGENT] to the request subject. Delete all options to skip this question.</p>
     <div id="urgency"></div>
     <button class="btn" id="addUrgency">+ Add option</button>
   </div>
 
-  <div class="card">
-    <h2>🤖 Requests to teach the AI agent</h2>
+  <div class="card tab" data-tab="teach">
+    <h2>Requests to teach the AI agent</h2>
     <p class="hint">Requests the AI agent couldn't handle, and fixes that worked ("worked" = steps already filled in).
       Click "Teach" to turn one into a skill for ALL PCs, then Save.</p>
     <div id="pending"></div>
     <button class="btn" id="loadPending">↻ Refresh</button>
   </div>
 
-  <div class="card">
-    <h2>🧠 AI agent skills</h2>
+  <div class="card tab" data-tab="skills-tab">
+    <h2>AI agent skills</h2>
     <p class="hint">Teach the agent school-specific tasks. Write the steps like you'd explain them to a new IT member
       (website links, which menu, which button). Never write passwords here. On websites the teacher must already be signed in,
       and the agent never clicks Save/Submit — the teacher does.</p>
@@ -132,7 +157,7 @@
     <button class="btn" id="addSkill">+ Add skill</button>
   </div>
 
-  <div class="card">
+  <div class="card tab" data-tab="messages-tab">
     <h2>Bot messages</h2>
     <p class="hint">You can use {name} and {email}.</p>
     <div id="messages"></div>
@@ -182,9 +207,71 @@ async function login() {
 }
 function showEditor() {
   $("login").classList.add("hidden");
-  $("editor").classList.remove("hidden"); $("bar").classList.remove("hidden"); $("logoutBtn").classList.remove("hidden");
-  render(); loadPending(); $("logFind").value = ""; $("logState").value = ""; loadLogs();
+  $("editor").classList.remove("hidden"); $("side").classList.remove("hidden"); go(location.hash.slice(1)); $("logoutBtn").classList.remove("hidden");
+  render(); loadPending(); $("logFind").value = ""; $("logState").value = ""; $("devFind").value = ""; loadLogs(); loadDevs();
 }
+// ---------- left menu ----------
+const SETTINGS = ["general", "issues", "places", "urgency", "messages-tab", "skills-tab"];      // pages that need Save
+function go(tab) {
+  if (!document.querySelector('.tab[data-tab="' + CSS.escape(tab || "-") + '"]')) tab = "agents";
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.tab === tab));
+  document.querySelectorAll("#side button").forEach(b => b.dataset.go === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  $("bar").classList.toggle("hidden", !SETTINGS.includes(tab));
+  history.replaceState(null, "", "#" + tab); scrollTo(0, 0);
+}
+document.querySelectorAll("#side button").forEach(b => b.onclick = () => go(b.dataset.go));
+
+// ---------- agents ----------
+let devs = [], devNow = Date.now(), newest = 0;
+async function loadDevs() {
+  const box = $("devices"); if (!devs.length) box.replaceChildren(el("p", "hint", "Loading..."));
+  try { const t = await (await fetch("chat.py", { cache:"no-store" })).text(); newest = Number((t.match(/^VERSION = (\d+)/m) || [])[1] || 0); } catch (e) {}
+  try { const j = await call({ action:"getDevices", password }); devs = j.devices; devNow = j.now; }
+  catch (e) { box.replaceChildren(el("p", "err", e.message)); return; }
+  drawDevs();
+}
+const seen = d => Number(d.last_seen) || 0;
+const isOn = d => devNow - seen(d) < 25 * 60000;
+const isOld = d => newest > 0 && Number(d.version) > 0 && Number(d.version) < newest;
+const isBad = d => d.status === "failed" || (d.status === "installing" && devNow - seen(d) > 45 * 60000);
+function ago(ms) {
+  if (!ms) return "never"; const m = Math.max(0, Math.round((devNow - ms) / 60000));
+  return m < 1 ? "now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago";
+}
+function shownDevs() {
+  const q = $("devFind").value.trim().toLowerCase(), s = $("devState").value;
+  const test = { online:isOn, offline:d => !isOn(d), old:isOld, failed:isBad }[s] || (() => true);
+  return devs.filter(d => test(d) && (!q || [d.pc, d.user, d.model, d.serial, d.ip].join(" ").toLowerCase().includes(q))).sort((a, b) => isOn(b) - isOn(a) || a.pc.localeCompare(b.pc));
+}
+function drawDevs() {
+  const n = f => devs.filter(f).length, on = n(isOn); $("n-agents").textContent = devs.length ? on + "/" + devs.length : "";
+  $("devSums").replaceChildren(...[[devs.length, "PCs"], [on, "online"], [devs.length - on, "offline"], [n(isOld), "need update"], [n(isBad), "setup problems"]]
+    .map(([x, t]) => { const d = el("span"); d.append(el("b", "", x), t); return d; }));
+  const box = $("devices"), open = new Set([...box.querySelectorAll("details[open]")].map(x => x.dataset.id)), list = shownDevs(); box.replaceChildren();
+  if (!list.length) box.append(el("p", "hint", devs.length ? "Nothing matches your search." : "No PCs yet. Run setup.cmd on a PC and it appears here."));
+  list.forEach(d => {
+    const mine = logs.filter(x => x.pc === d.pc && x.user === d.user), row = el("details", "ses" + (isOn(d) ? " on-line" : "")), s = el("summary"); row.dataset.id = d.id; row.open = open.has(d.id);
+    const tag = isBad(d) ? ["Setup problem", "bad"] : d.status === "installing" ? ["Installing", "wait"] : isOld(d) ? ["Needs update", "wait"] : isOn(d) ? ["Online", "good"] : ["Offline", ""];
+    s.append(el("span", "pcname", d.pc || "?"), el("span", "", d.user), el("span", "when", isOn(d) ? "Online now" : "Seen " + ago(seen(d))), el("span", "tag " + tag[1], tag[0])); row.append(s);
+    const m = el("div", "more"), f = el("dl", "facts");
+    if (d.error || isBad(d)) m.append(el("div", "txt blocked", "Setup stopped. " + (d.error || "It never finished.") + " Details are in C:\\ParkwayAI\\setup.log on that PC."));
+    [["Agent version", d.version && d.version + (isOld(d) ? " (newest is " + newest + ", updates when the agent is opened)" : "")], ["Installed", d.installed], ["Agent last opened", Number(d.last_open) ? ago(Number(d.last_open)) : "never"],
+     ["Requests in the log", mine.length + (mine.length ? ", " + mine.filter(x => x.outcome === "solved").length + " solved" : "")], ["Last request", mine[0] && mine[0].time],
+     ["Windows", d.os], ["Model", d.model], ["Serial number", d.serial], ["Memory", d.ram], ["Disk", d.disk], ["IP address", d.ip]]
+      .forEach(([k, v]) => { const w = el("div"); w.append(el("dt", "", k), el("dd", "", v || "-")); f.append(w); });
+    const show = el("button", "btn", "Show its requests"), rem = el("button", "btn danger", "Remove from list"); rem.style.marginLeft = "8px";
+    show.onclick = () => { $("logFind").value = d.pc; $("logState").value = ""; drawLogs(); go("log"); };
+    rem.onclick = async () => { if (!confirm("Remove " + d.pc + " from the list? This doesn't uninstall the agent. The PC comes back if it is still in use.")) return;
+      try { devs = (await call({ action:"removeDevice", password, id: d.id })).devices; drawDevs(); } catch (e) { alert(e.message); } };
+    m.append(f, show, rem); row.append(m); box.append(row);
+  });
+}
+function csvDevs() {
+  const cols = ["pc", "user", "state", "last_seen", "version", "installed", "status", "error", "os", "model", "serial", "ram", "disk", "ip"];
+  saveCsv("ai-agents.csv", cols, shownDevs().map(d => Object.assign({}, d, { state: isOn(d) ? "online" : "offline", last_seen: seen(d) ? new Date(seen(d)).toLocaleString("sv") : "" })));
+}
+setInterval(() => { if (password && !document.hidden && document.querySelector('.tab.on[data-tab="agents"]')) loadDevs(); }, 60000);
+
 let logs = [];
 const STATES = { solved:["Solved","good"], "not solved":["Not solved","bad"], "sent to IT":["Needs IT","bad"], failed:["Failed","bad"],
                  stopped:["Stopped","wait"], "no answer":["Done, not confirmed","wait"], open:["Not finished","wait"] };
@@ -193,7 +280,7 @@ async function loadLogs() {
   const box = $("sessions"); box.replaceChildren(el("p", "hint", "Loading..."));
   try { const j = await call({ action:"getSessions", password }); logs = j.sessions || []; $("sheetLogs").href = j.sheet; }
   catch (e) { box.replaceChildren(el("p", "err", e.message)); return; }
-  drawLogs();
+  drawLogs(); drawDevs();
 }
 function shownLogs() {
   const q = $("logFind").value.trim().toLowerCase(), s = $("logState").value;
@@ -223,15 +310,16 @@ function drawLogs() {
     box.append(d);
   });
 }
-function csvLogs() {
-  const cols = ["time", "user", "pc", "request", "outcome", "result", "mode", "seconds", "calls", "steps", "chat"];
+function saveCsv(name, cols, rows) {
   const safe = v => '"' + (/^[=+\-@\t]/.test(v) ? "'" + v : v).replace(/"/g, '""') + '"';
-  const a = el("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + [cols.join(",")].concat(shownLogs().map(x => cols.map(c => safe(x[c] || "")).join(","))).join("\r\n")], { type:"text/csv" }));
-  a.download = "ai-agent-log.csv"; a.click(); URL.revokeObjectURL(a.href);
+  const a = el("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + [cols.join(",")].concat(rows.map(x => cols.map(c => safe(x[c] || "")).join(","))).join("\r\n")], { type:"text/csv" }));
+  a.download = name; a.click(); URL.revokeObjectURL(a.href);
 }
+const csvLogs = () => saveCsv("ai-agent-log.csv", ["time", "user", "pc", "request", "outcome", "result", "mode", "seconds", "calls", "steps", "chat"], shownLogs());
 let pending = [];
 async function loadPending() {
   try { const j = await call({ action:"getPending", password }); pending = j.pending || []; } catch (e) { pending = []; }
+  $("n-teach").textContent = pending.length || "";
   const box = $("pending"); box.innerHTML = pending.length ? "" : '<p class="hint">Nothing waiting 🎉</p>';
   pending.slice().reverse().forEach(p => {
     const d = document.createElement("div"); d.className = "item";
@@ -239,7 +327,7 @@ async function loadPending() {
     info.textContent = p.time + " · " + (p.user || "") + " @ " + (p.pc || "") + " · " + (p.reason || "") + "\n" + p.text;
     const teach = document.createElement("button"); teach.className = "btn"; teach.textContent = "🧠 Teach";
     teach.onclick = () => { cfg.skills = cfg.skills || []; cfg.skills.push({ name: "", when: p.text.split("\n")[0], steps: p.task || "" }); dismiss(p.id); render();
-      $("skills").lastElementChild.scrollIntoView({ behavior: "smooth" }); };
+      go("skills-tab"); $("skills").lastElementChild.scrollIntoView({ behavior: "smooth" }); };
     const del = document.createElement("button"); del.className = "btn danger"; del.textContent = "Dismiss"; del.style.marginLeft = "6px";
     del.onclick = () => dismiss(p.id);
     d.append(info, teach, del); box.appendChild(d);
@@ -358,6 +446,7 @@ $("addLocation").onclick = () => { cfg.locations.push(""); render(); };
 $("addSkill").onclick = () => { cfg.skills = cfg.skills || []; cfg.skills.push({ name:"", when:"", steps:"" }); render(); };
 $("loadPending").onclick = loadPending;
 Object.keys(STATES).forEach(k => $("logState").append(new Option(STATES[k][0], k)));
+$("loadDevs").onclick = loadDevs; $("csvDevs").onclick = csvDevs; $("devFind").oninput = drawDevs; $("devState").onchange = drawDevs;
 $("loadLogs").onclick = loadLogs; $("csvLogs").onclick = csvLogs; $("logFind").oninput = drawLogs; $("logState").onchange = drawLogs;
 $("addUrgency").onclick = () => { cfg.urgency.push({ t:"", urgent:false }); render(); };
 $("logoutBtn").onclick = () => { try { sessionStorage.removeItem("pw_admin"); } catch (e) {} location.reload(); };
