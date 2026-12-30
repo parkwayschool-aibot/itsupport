@@ -1,4 +1,4 @@
-﻿# Parkway IT Support - AI chat agent.
+# Parkway IT Support - AI chat agent.
 # The teacher describes the problem (typing, or Win+H to speak). Gemini understands it,
 # asks questions if needed, explains its plan, and after the teacher agrees, Microsoft UFO
 # fixes it on screen. If it can't, it sends the teacher to the IT support chat.
@@ -8,7 +8,7 @@ import tkinter as tk
 import yaml
 from openai import OpenAI
 
-VERSION = 2026123002                              # raise this number in every new version, PCs update only to a higher one
+VERSION = 2026123003                              # raise this number in every new version, PCs update only to a higher one
 UFO = r"C:\ParkwayAI\UFO"
 PY = r"C:\ParkwayAI\python\python.exe"            # portable Python (deployed copy)
 if not os.path.exists(PY): PY = os.path.join(UFO, ".venv", "Scripts", "python.exe")
@@ -922,20 +922,25 @@ def already_open():
     return r == "parkway:" + os.environ.get("USERNAME", "")
 
 
-def shortcut(force=False):
-    """School icon and name on the Desktop. Done once per icon version, so a teacher who removes it isn't bothered again."""
-    ico = os.path.join(BASE, "parkway-1.ico")
-    if os.name != "nt" or (os.path.exists(ico) and not force): return
+ICO = os.path.join(BASE, "parkway-2.ico")
+
+
+def make_icon():
     from PIL import Image
-    import comtypes.client
-    Image.open(io.BytesIO(base64.b64decode(ICON))).convert("RGBA").save(ico, sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])
-    sh = comtypes.client.CreateObject("WScript.Shell", dynamic=True)
-    desk = sh.SpecialFolders("Desktop"); old, new = os.path.join(desk, "IT Assistant.lnk"), os.path.join(desk, NAME + ".lnk")
-    if not (force or os.path.exists(old)): return
-    start = os.path.join(BASE, "launch.py"); start = start if os.path.exists(start) else os.path.join(BASE, "chat.py")
-    l = sh.CreateShortcut(new); l.TargetPath = os.path.join(os.path.dirname(sys.executable), "pythonw.exe"); l.Arguments = '"' + start + '"'
-    l.WorkingDirectory = BASE; l.IconLocation = ico + ",0"; l.Description = "Parkway School IT Assistant"; l.Save()
-    if os.path.exists(old): os.remove(old)
+    Image.open(io.BytesIO(base64.b64decode(ICON))).convert("RGBA").save(ICO, sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])
+
+
+def shortcut():
+    """PCs that update by themselves: replace the old Desktop shortcut with the school icon and name, once."""
+    if os.name != "nt" or os.path.exists(ICO): return
+    make_icon()
+    script = ("$ErrorActionPreference='Stop'; $d=[Environment]::GetFolderPath('Desktop'); $old=\"$d\\IT Assistant.lnk\"; if (-not (Test-Path $old)) { exit 0 }; "
+              "$l=(New-Object -ComObject WScript.Shell).CreateShortcut(\"$d\\$env:PW_NAME.lnk\"); $l.TargetPath=$env:PW_EXE; "
+              "$l.Arguments='\"'+$env:PW_START+'\"'; $l.WorkingDirectory=$env:PW_BASE; $l.IconLocation=$env:PW_ICO; $l.Save(); Remove-Item $old")
+    env = dict(os.environ, PW_NAME=NAME, PW_BASE=BASE, PW_ICO=ICO, PW_START=os.path.join(BASE, "launch.py"),
+               PW_EXE=os.path.join(os.path.dirname(sys.executable), "pythonw.exe"))
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", "-"], input=script + "\n", text=True, env=env, creationflags=0x08000000, timeout=30)
+    if r.returncode: os.remove(ICO)                       # try again next time
 
 
 class Chat:
@@ -1222,7 +1227,7 @@ class Chat:
 
 
 if __name__ == "__main__":
-    if "--shortcut" in sys.argv: shortcut(True); sys.exit()
+    if "--icon" in sys.argv: make_icon(); sys.exit()
     try: shortcut()
     except Exception: pass
     if not already_open(): Chat().root.mainloop()
