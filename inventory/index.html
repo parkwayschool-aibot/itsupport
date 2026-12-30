@@ -157,14 +157,18 @@ $('save').onclick=async()=>{
   items=items.filter(t=>t.id!==rec.id).concat(rec);reset();list();toast('اتحفظ: '+rec.item+' × '+qty(rec));scrollTo(0,0)};
 /* ---------- photos and AI ---------- */
 function shrink(file,max,q){return new Promise((a,b)=>{const u=URL.createObjectURL(file),i=new Image;i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=el('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);a(c.toDataURL('image/jpeg',q))};i.onerror=()=>{URL.revokeObjectURL(u);b(Error('الصورة مش مقروءة'))};i.src=u})}
-const API='https://generativelanguage.googleapis.com/v1beta/';
+const TMO=20000,FAST='gemini-flash-lite-latest',API='https://generativelanguage.googleapis.com/v1beta/';
 async function gem(path,body){
-  const r=await fetch(API+path,{method:body?'POST':'GET',headers:{'x-goog-api-key':localStorage.gardKey||'','Content-Type':'application/json'},body:body&&JSON.stringify(body)}).catch(()=>{throw Error('مفيش إنترنت')});
-  if(!r.ok){if(r.status===429)throw Error('وصلت لحد الاستخدام المجاني. استنى شوية أو غيّر الموديل من الإعدادات');
-    const j=await r.json().catch(()=>({}));throw Error(r.status===404?'الموديل ده مش متاح، اختار غيره من الإعدادات':'الـ AI رفض الطلب: '+(j.error?.message||r.status))}
+  const r=await fetch(API+path,{method:body?'POST':'GET',headers:{'x-goog-api-key':localStorage.gardKey||'','Content-Type':'application/json'},body:body&&JSON.stringify(body),signal:AbortSignal.timeout(TMO)}).catch(e=>{throw Object.assign(Error(e.name==='TimeoutError'?'الـ AI اتأخر في الرد. جرّب تاني':'مفيش إنترنت'),{next:e.name==='TimeoutError'})});
+  if(!r.ok){if(r.status===429)throw Object.assign(Error('وصلت لحد الاستخدام المجاني. استنى شوية وجرّب تاني'),{next:true});
+    if(r.status>=500)throw Object.assign(Error('سيرفر الـ AI مشغول. جرّب تاني كمان شوية'),{next:true});
+    const j=await r.json().catch(()=>({}));throw Object.assign(Error(r.status===404?'الموديل ده مش متاح، اختار غيره من الإعدادات':'الـ AI رفض الطلب: '+(j.error?.message||r.status)),{next:r.status===404})}
   return r.json()}
 async function ask(img,prompt){
-  const j=await gem('models/'+(localStorage.gardModel||'gemini-flash-latest')+':generateContent',{contents:[{parts:[{inline_data:{mime_type:'image/jpeg',data:img.split(',')[1]}},{text:prompt}]}],generationConfig:{responseMimeType:'application/json'}});
+  const body={contents:[{parts:[{inline_data:{mime_type:'image/jpeg',data:img.split(',')[1]}},{text:prompt}]}],generationConfig:{responseMimeType:'application/json'}};
+  /* slow, busy or over quota: try the other model once before giving up */
+  let j,err;for(const m of[...new Set([localStorage.gardModel||FAST,FAST,'gemini-flash-latest'])].slice(0,2)){try{j=await gem('models/'+m+':generateContent',body);err=null;break}catch(e){err=e;if(!e.next)break}}
+  if(err)throw err;
   const t=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
   try{return JSON.parse(t.replace(/^```(json)?|```$/g,'').trim())}catch(e){throw Error('الـ AI رد برد مش مفهوم، جرّب صورة أوضح')}}
 const SHAPE='{"item": short common name in English, "type": exactly one of '+JSON.stringify(CATS)+', "brand": string or null, "model": string or null, "count": number of separate units of that item clearly visible, "has_serial": true if this kind of item normally carries a unique serial number}';
@@ -175,7 +179,7 @@ $('photo').onchange=async e=>{
     const small=await shrink(f,320,.7);if(me!==job)return;cur.photo=small;$('prev').src=small;$('prev').hidden=false;draft();
     if(!localStorage.gardKey){say('aimsg','الصورة اتحفظت. حط الـ API Key في الإعدادات عشان الـ AI يعرف الصنف، أو اكتب الاسم بإيدك.');return}
     say('aimsg','بيتعرف على الصنف...');
-    const r=await ask(await shrink(f,1280,.85),'You are helping with a warehouse stock count. Identify the main item in the photo. Return one JSON object: '+SHAPE+'. '+RULES());
+    const r=await ask(await shrink(f,1024,.8),'You are helping with a warehouse stock count. Identify the main item in the photo. Return one JSON object: '+SHAPE+'. '+RULES());
     if(me!==job)return;
     for(const k of['item','type','brand','model'])if(typeof r[k]==='string'&&r[k]&&!cur[k])cur[k]=r[k];
     if(!cur.serials.length&&!cur.id)cur.mode=r.has_serial?'S':'N';
@@ -281,11 +285,11 @@ $('xls').onclick=async()=>{
   if(!items.length)return toast('مفيش أصناف لسه');if(queue.length)toast('خد بالك: فيه '+queue.length+' صور لسه ماتقرتش ومش في الملف');if(!window.ExcelJS)return toast('مكتبة Excel ماتحملتش، اتأكد من الإنترنت');
   try{const u=URL.createObjectURL(new Blob([await book()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),a=el('a');a.href=u;a.download='Inventory_'+new Date().toLocaleDateString('en-CA')+'.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}catch(x){toast('ملف Excel ماطلعش: '+x.message)}};
 /* ---------- settings ---------- */
-function models(l){const c=localStorage.gardModel||'gemini-flash-latest',s=$('mdl');s.textContent='';[...new Set([c,...l])].forEach(m=>{const o=el('option','',m);o.value=m;s.append(o)});s.value=c}
+function models(l){const c=localStorage.gardModel||FAST,s=$('mdl');s.textContent='';[...new Set([c,...l])].forEach(m=>{const o=el('option','',m);o.value=m;s.append(o)});s.value=c}
 $('mdl').onchange=()=>localStorage.gardModel=$('mdl').value;
 $('test').onclick=async()=>{localStorage.gardKey=$('key').value.trim();if(!localStorage.gardKey)return say('setmsg','اتمسح الـ Key.');say('setmsg','بيجرب...');
   try{const j=await gem('models?pageSize=1000'),l=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/','')).filter(n=>/flash/.test(n)&&!/image|tts|audio|live/.test(n));
-    if(!localStorage.gardModel&&l.length&&!l.includes('gemini-flash-latest'))localStorage.gardModel=l[l.length-1];models(l);say('setmsg','الـ Key شغال. جرّب تصور صنف.');work()}catch(x){say('setmsg',x.message,1)}};
+    if(!localStorage.gardModel&&l.length&&!l.includes(FAST))localStorage.gardModel=l[l.length-1];models(l);say('setmsg','الـ Key شغال. جرّب تصور صنف.');work()}catch(x){say('setmsg',x.message,1)}};
 $('wipe').onclick=async()=>{if((items.length||queue.length)&&confirm('هتمسح '+items.length+' صنف نهائي. نزّلت Excel الأول؟')){await P(st('readwrite').clear());items=[];queue=[];qshow();reset();list();toast('اتمسح الجرد')}};
 function tab(t){['add','list','set'].forEach(x=>$('t-'+x).hidden=x!==t);document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.t===t?'on':'');scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
