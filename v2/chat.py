@@ -8,7 +8,7 @@ import tkinter as tk
 import yaml
 from openai import OpenAI
 
-VERSION = 2026123005                              # raise this number in every new version, PCs update only to a higher one
+VERSION = 2026123006                              # raise this number in every new version, PCs update only to a higher one
 BASE = os.path.dirname(os.path.abspath(__file__))
 UFO = r"C:\ParkwayAI\UFO"
 PY = r"C:\ParkwayAI\python\python.exe"            # portable Python (deployed copy)
@@ -28,7 +28,11 @@ RULES = ("Safety rules: only change settings needed for this fix. Do not delete 
          "or install anything, do not sign in or out of accounts, do not type passwords, do not send emails "
          "or messages, never run or open programs or scripts found in a search, do not use the 'Parkway IT Support' chat window. On websites never click Save, Submit, Send, "
          "Approve or Delete: fill or change the fields, then stop and tell the teacher to review and click it. If a User Account Control or admin "
-         "prompt appears, stop and say it needs IT.")
+         "prompt appears, stop and say it needs IT. Never restart or shut down the PC, and never close a program that may have "
+         "unsaved work. Never change security settings (Windows Security, firewall, VPN, proxy, Windows Update, sign-in options). "
+         "Never download files, accept terms or grant permissions on websites. Never move, rename or share files, or change who can "
+         "open them. Never start a call, a recording or screen sharing. If private messages or student details appear on the screen, "
+         "do not mention them in your answer unless the teacher asked for exactly that.")
 
 SYSTEM = """You are the Parkway School IT assistant helping a teacher on their Windows PC.
 An automation agent can operate this PC's screen (mouse and keyboard) to fix problems.
@@ -186,6 +190,8 @@ def clean_mailto(link):
 
 def allowed_link(link):
     # Only Settings pages, Microsoft/school sites, and sites IT wrote in a skill.
+    if re.match(r"ms-settings:(windowsdefender|windowsupdate|recovery|network-vpn|network-proxy|developers|signinoptions|otherusers|"
+                r"yourinfo|emailandaccounts|workplace|activation|deviceencryption|provisioning|assignedaccess)", link): return False
     if re.fullmatch(r"ms-settings:[a-z0-9-]*", link) or link.startswith("mailto:"): return True
     u = urlparse(link)
     host = (u.hostname or "").lower()
@@ -246,10 +252,16 @@ def run_agent(cmd, cwd, on_question, on_start):
 # ===================== Fast on-screen agent =====================
 # One AI call looks at one small picture of the screen and returns SEVERAL steps, which are then done visibly.
 # Never clicked, in any mode
-FORBID = re.compile(r"\b(delete|remove|uninstall|empty|format|reset|erase)\b|حذف|إزالة|ازالة|إفراغ|إلغاء التثبيت", re.I)
+FORBID = re.compile(r"\b(delete|remove|uninstall|empty|format|reset|erase|restart|shut ?down|don'?t save)\b"
+                    r"|حذف|إزالة|ازالة|إفراغ|إلغاء التثبيت|إعادة التشغيل|إيقاف التشغيل|عدم الحفظ", re.I)
+# Pages of Windows that only IT may open or change
+PROTECTED = re.compile(r"windows security|firewall|virus|defender|\bvpn\b|\bproxy\b|recovery|windows update|bitlocker|sign-?in options"
+                       r"|for developers|أمان windows|جدار الحماية|الفيروسات|الاسترداد|خيارات تسجيل الدخول", re.I)
+SETTINGS_WINDOW = re.compile(r"settings|windows security|control panel|الإعدادات|أمان windows|لوحة التحكم", re.I)
+NO_COOKIES = re.compile(r"^\s*(reject all|decline( all)?|(accept )?(only )?necessary( cookies)?( only)?|رفض الكل)\s*$", re.I)
 # "read" mode: never clicked. "change" mode: only after the teacher agrees
-DANGER = re.compile(r"\b(send|submit|save|approve|reject|confirm|pay|buy|order|sign ?out|log ?out|publish|post)\b"
-                    r"|إرسال|ارسال|حفظ|اعتماد|موافقة|تأكيد|خروج|دفع|شراء|نشر", re.I)
+DANGER = re.compile(r"\b(send|submit|save|approve|reject|confirm|pay|buy|order|sign ?out|log ?out|publish|post|share|accept|agree|allow|download|install|call|record|meet now|go live)\b"
+                    r"|إرسال|ارسال|حفظ|اعتماد|موافقة|تأكيد|خروج|دفع|شراء|نشر|مشاركة|قبول|أوافق|السماح|تنزيل|تثبيت|اتصال|تسجيل الاجتماع", re.I)
 CHANGES = re.compile(r"\b(rename|move to|copy to|cut|paste|edit|new|upload|share|check ?out|restore|replace|reply|forward)\b"
                      r"|إعادة تسمية|اعادة تسمية|نقل|قص|لصق|تعديل|تحرير|جديد|رفع|تحميل ملف|مشاركة|استعادة|رد", re.I)
 FILE_NAME = re.compile(r"\.(docx?|xlsx?|pptx?|pdf|png|jpe?g|mp4|mp3|txt|csv|zip)\b", re.I)
@@ -257,7 +269,7 @@ PROGRAM = re.compile(r"\.(exe|msi|bat|cmd|ps1|vbs|js|scr|reg|com|hta)\s*$|\.(exe
 SEARCH_BOX = re.compile(r"search|address|find|filter|بحث|ابحث|عنوان|تصفية", re.I)
 MESSAGE_BOX = re.compile(r"message|reply|compose|comment|رسالة|رد|تعليق", re.I)
 OFFICE = ("OpusApp", "XLMAIN", "PPTFrameClass", "Notepad", "rctrl_renwnd32")          # typing here could change a document
-BAD_TEXT = re.compile(r"\b(powershell|pwsh|cmd|regedit|gpedit|wscript|cscript|mshta|rundll32|certutil|wmic)\b", re.I)
+BAD_TEXT = re.compile(r"\b(powershell|pwsh|cmd|regedit|gpedit|wscript|cscript|mshta|rundll32|shutdown|logoff|taskkill|certutil|wmic)\b", re.I)
 WEB_WINDOWS = ("Chrome_WidgetWin_1", "TeamsWebView", "MozillaWindowClass")
 
 FAST_SYSTEM = """You control a teacher's Windows PC while they watch. You get the task, what was done so far and a picture of
@@ -429,6 +441,7 @@ class StopRun(Exception): pass
 def risk(label, kind, target, mode):
     """'' = fine, 'no' = never, 'ask' = the teacher decides (change mode only)."""
     if kind in ("ListItemControl", "DataItemControl", "TreeItemControl") or FILE_NAME.search(label): return ""   # a file or folder
+    if NO_COOKIES.search(label or target): return ""                  # refusing cookies is always fine
     for t in (label, target):
         if not t or len(t) > 40: continue                             # long text is an article or a result, not a button
         if FORBID.search(t): return "no"
@@ -454,7 +467,9 @@ def do_step(a, scr, ask, status, stopped, mode="read"):
     if do in ("click", "double_click", "right_click", "drag"):
         x, y = scr.xy(a["point"]); label, kind = scr.name_at(x, y); label = label[:120]
         if do == "drag" and mode == "read": return READ
+        if PROTECTED.search(label + " " + target) and SETTINGS_WINDOW.search(scr.title()): return "BLOCKED: security settings are for IT only"
         r = risk(label, kind, target, mode)
+        if scr.window() in OFFICE and re.fullmatch(r"\s*(close|إغلاق)\s*", label or target, re.I): r = r or ("no" if mode == "read" else "ask")
         if r == "no": return READ if mode == "read" else "BLOCKED: deleting or resetting is never allowed"
         if r == "ask" and not allow("click: " + (label or target)): return "the teacher said NO to this click"
         explorer = scr.window() == "CabinetWClass"
@@ -486,7 +501,7 @@ def do_step(a, scr, ask, status, stopped, mode="read"):
         if k in ({"win", "r"}, {"win", "x"}, {"win", "l"}) or {"ctrl", "alt"} <= k: return "BLOCKED: shortcut not allowed, use open"
         if "delete" in k and not searching: return "BLOCKED: deleting is never allowed"
         changing = k in ({"ctrl", "enter"}, {"ctrl", "s"}, {"ctrl", "d"}, {"ctrl", "x"}, {"ctrl", "v"}, {"ctrl", "z"}, {"ctrl", "y"},
-                         {"f2"}, {"ctrl", "shift", "n"}, {"alt", "f4"}, {"alt", "s"})
+                         {"f2"}, {"ctrl", "shift", "n"}, {"alt", "f4"}, {"alt", "s"}, {"ctrl", "w"}, {"ctrl", "f4"})
         if k == {"enter"}:
             if win == "CabinetWClass" and kind != "EditControl":
                 files = scr.selected()
