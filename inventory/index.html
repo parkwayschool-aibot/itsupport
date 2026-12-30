@@ -35,19 +35,24 @@ label.btn{margin-top:10px;font-size:16px;color:var(--main)}label.btn.pri{color:#
 .it{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.it img{width:64px;height:64px;object-fit:cover;border-radius:6px;flex:none}
 .it div{flex:1 1 60%;min-width:0;overflow-wrap:anywhere}.it small{color:var(--mut);display:block}
 nav{position:fixed;bottom:0;right:0;left:0;background:#fff;border-top:1px solid var(--line);display:flex;padding:8px;gap:8px}
-nav button{flex:1;border-color:transparent}
+nav button{padding:8px 4px;flex:1;border-color:transparent}
 #cbox{position:fixed;inset:0;background:#101614;color:#fff;z-index:9;padding:14px;overflow:auto}
 #scan{position:fixed;inset:0;background:#101614;color:#fff;z-index:9;padding:14px;overflow:auto}
-#reader{display:block;width:100%;max-width:560px;max-height:58vh;object-fit:contain;margin:10px auto;background:#000}
+#reader{display:block;width:100%;max-width:560px;max-height:44vh;object-fit:contain;margin:10px auto;background:#000}
 #hit{text-align:center}#hitv{font:700 22px ui-monospace,Consolas,monospace;direction:ltr;overflow-wrap:anywhere}
 #scan .chk{color:#fff}
+#tally{display:grid;grid-template-columns:64px 1fr 64px;gap:10px;align-items:center;text-align:center;margin:8px 0}
+#tally button{font-size:28px;min-height:60px;padding:0}#tn{font-size:52px;font-weight:800;line-height:1}
+#tname{background:none;border:0;color:#fff;font-size:19px;min-height:40px;padding:4px;overflow-wrap:anywhere}#tally #tname{font-size:19px;min-height:40px}
+#shotb{display:grid;grid-template-columns:2fr 1fr;gap:10px}#shotb button{min-height:84px;font-size:22px;margin:0}
+#scan summary{padding:12px 0;color:#c9d6d2}#smsg{min-height:24px;margin:8px 0}
 h2{font-size:16px;margin:18px 4px 8px}
 #toast{position:fixed;bottom:92px;left:12px;right:12px;margin:auto;max-width:480px;background:#17211e;color:#fff;padding:12px;border-radius:8px;text-align:center;z-index:10}
 :focus-visible{outline:3px solid #e39b1b;outline-offset:2px}
 </style>
 </head>
 <body>
-<header><h1>جرد المخازن <small style="font-weight:400;font-size:13px">نسخة 4</small></h1><span id="cnt"></span></header>
+<header><h1>جرد المخازن <small style="font-weight:400;font-size:13px">نسخة 5</small></h1><span id="cnt"></span></header>
 <main>
 <section id="t-add">
   <div class="card">
@@ -105,16 +110,20 @@ h2{font-size:16px;margin:18px 4px 8px}
   <div class="card"><button id="wipe" class="bad full" style="margin:0">امسح كل الجرد</button></div>
 </section>
 </main>
-<nav><button data-t="add">جرد</button><button data-t="list">القائمة</button><button data-t="set">الإعدادات</button></nav>
+<nav><button id="nCam">الكاميرا</button><button data-t="list">القائمة</button><button data-t="add">يدوي</button><button data-t="set">الإعدادات</button></nav>
 <div id="scan" hidden>
-  <div class="row"><button id="sx"></button><button id="torch" hidden>الكشاف</button></div>
+  <div class="row"><button id="sx"></button><button id="lbtn"></button></div>
   <video id="reader" playsinline muted></video>
-  <label id="zl" style="color:#fff" hidden>الزووم<input id="zm" type="range"></label>
-  <button id="shut" class="pri full" style="min-height:72px;font-size:20px">صوّر</button>
-  <div class="row"><button id="lens" class="full" hidden>غيّر العدسة</button><label id="nat" class="btn full">كاميرا الموبايل<input id="nphoto" type="file" accept="image/*" capture="environment" hidden></label></div>
-  <label class="chk" id="autoL"><input id="auto" type="checkbox"> ضيف على طول من غير تأكيد</label>
-  <div id="hit" hidden><p id="hitv"></p><div class="row"><button id="hy" class="pri">ده السيريال</button><button id="hn">لا، كمّل</button></div></div>
   <p id="smsg" role="status" style="text-align:center"></p>
+  <div id="tally" hidden><button id="tm" aria-label="نقص واحد">−</button><div><div id="tn">0</div><button id="tname" title="غيّر الاسم"></button></div><button id="tp" aria-label="زود واحد">+</button></div>
+  <div id="shotb"><button id="shut" class="pri">صوّر</button><button id="same" disabled>+1<br>نفسه</button></div>
+  <div id="hit" hidden><p id="hitv" style="margin:6px 0"></p><div class="row"><button id="hy" class="pri">ده السيريال</button><button id="hn">لا، كمّل</button></div></div>
+  <label class="chk" id="autoL"><input id="auto" type="checkbox"> ضيف على طول من غير تأكيد</label>
+  <details><summary>خيارات الكاميرا</summary>
+    <label id="zl" style="color:#fff" hidden>الزووم<input id="zm" type="range"></label>
+    <button id="torch" class="full" hidden>الكشاف</button><button id="lens" class="full" hidden>غيّر العدسة</button>
+    <label id="nat" class="btn full">كاميرا الموبايل<input id="nphoto" type="file" accept="image/*" capture="environment" hidden></label>
+  </details>
 </div>
 <div id="cbox" hidden>
   <div class="row"><button id="cok" class="pri"></button><button id="cx">إلغاء</button></div>
@@ -252,18 +261,20 @@ $('wgo').onclick=()=>{
   if(k){m[k]=one;localStorage.gardUW=JSON.stringify(m)}
   cur.bx=cur.per='';cur.loose=String(Math.round(net/one));cur.qok=true;fill();toast('العدد بالوزن: '+cur.loose)};
 /* ---------- barcode ---------- */
+const skip=new Set;
 function hit(txt){
   if(pend||(txt===lastHit&&Date.now()-lastT<3000))return;lastHit=txt;lastT=Date.now();
   let v=txt.trim().replace(/^(S\/N|SN|SERIAL)\s*[:#]\s*/i,'');
+  if(cam==='shot'&&(dup(v)||skip.has(v)||v.length<5||/^https?:/i.test(v)))return;
   if(dup(v)){$('smsg').textContent='متسجل قبل كده: '+v;return}
   navigator.vibrate&&navigator.vibrate(80);
-  if($('auto').checked){addS(v,'scan',true);$('smsg').textContent='اتضاف: '+v;return}
+  if(cam==='scan'&&$('auto').checked){addS(v,'scan',true);$('smsg').textContent='اتضاف: '+v;return}
   pend=v;$('hitv').textContent=v;$('hit').hidden=false;$('smsg').textContent=''}
-$('hy').onclick=()=>{addS(pend,'scan',true);$('smsg').textContent='اتضاف: '+pend;pend='';lastT=Date.now();$('hit').hidden=true};
-$('hn').onclick=()=>{pend='';lastT=Date.now();$('hit').hidden=true};
+$('hy').onclick=()=>{if(cam==='shot'){const t=top1();if(t)serialTo(t,pend)}else addS(pend,'scan',true);$('smsg').textContent='اتضاف: '+pend;pend='';lastT=Date.now();$('hit').hidden=true};
+$('hn').onclick=()=>{skip.add(pend);pend='';lastT=Date.now();$('hit').hidden=true};
 async function openCam(m){
-  if(!db)return;cam=m;pend='';const shot=m==='shot';$('scan').hidden=false;$('hit').hidden=true;$('shut').hidden=!shot;$('autoL').hidden=shot;$('torch').hidden=$('zl').hidden=$('lens').hidden=true;$('nat').hidden=!shot;
-  $('sx').textContent=shot?'خلصت تصوير':'خلصت سكان';$('smsg').textContent=shot?'صوّر كل صنف أو رف مرة واحدة بس، عشان مايتعدش مرتين':'وجّه الكاميرا على باركود السيريال (S/N)';
+  if(!db)return;cam=m;pend='';const shot=m==='shot';$('scan').hidden=false;$('hit').hidden=true;$('autoL').hidden=shot;$('torch').hidden=$('zl').hidden=$('lens').hidden=true;$('nat').hidden=$('shotb').hidden=$('lbtn').hidden=!shot;tally();
+  $('sx').textContent=shot?'القائمة':'خلصت سكان';$('smsg').textContent=shot?(localStorage.gardKey?'قرّب من الصنف ودوس صوّر':'حط الـ API Key في الإعدادات الأول'):'وجّه الكاميرا على باركود السيريال (S/N)';
   try{
     const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{...(localStorage.gardLens?{deviceId:{ideal:localStorage.gardLens}}:{}),facingMode:'environment',width:{ideal:shot?1600:1920},height:{ideal:shot?1200:1080}}});
     if(cam!==m){s.getTracks().forEach(t=>t.stop());return}
@@ -273,25 +284,47 @@ async function openCam(m){
     const z=tr.getCapabilities?.().zoom;if(z&&z.max>z.min){const v=z.min<=1&&z.max>=1?1:z.min,i=$('zm');i.min=z.min;i.max=Math.min(z.max,z.min*6);i.step=z.step||.1;i.value=v;$('zl').hidden=false;const set=n=>tr.applyConstraints({advanced:[{zoom:+n}]}).catch(()=>{});set(v);i.oninput=()=>set(i.value)}
     const cams=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&!/front|user|أمام/i.test(d.label));
     if(cam===m&&cams.length>1){$('lens').hidden=false;$('lens').onclick=()=>{const k=cams.findIndex(d=>d.deviceId===tr.getSettings().deviceId);localStorage.gardLens=cams[(k+1)%cams.length].deviceId;closeCam();openCam(m)}}
-    if(!shot)scanLoop(s)
+    scanLoop(s)
   }catch(x){$('smsg').textContent='الكاميرا مافتحتش: '+(x.message||x)+'. لازم اللينك يكون https وتسمح بالكاميرا.'}}
 async function scanLoop(s){
   /* EAN and UPC are left out: they are product codes, not serials */
-  let d;try{d=new BarcodeDetectionAPI.BarcodeDetector({formats:['qr_code','data_matrix','code_128','code_39','code_93']})}catch(e){$('smsg').textContent='السكان ماتحملش، اتأكد من الإنترنت';return}
+  let d;try{d=new BarcodeDetectionAPI.BarcodeDetector({formats:['qr_code','data_matrix','code_128','code_39','code_93']})}catch(e){if(cam==='scan')$('smsg').textContent='السكان ماتحملش، اتأكد من الإنترنت';return}
   let bad=0;
-  while(stream===s){try{if(!pend){const l=await d.detect($('reader'));bad=0;if(stream===s&&l.length)hit(l[0].rawValue)}}catch(e){if(++bad===20)$('smsg').textContent='السكان مش شغال: '+e.message}
-    await new Promise(f=>setTimeout(f,80))}}
+  while(stream===s){try{if(!pend&&(cam==='scan'||top1())){const l=await d.detect($('reader'));bad=0;if(stream===s&&l.length)hit(l[0].rawValue)}}catch(e){if(++bad===20&&cam==='scan')$('smsg').textContent='السكان مش شغال: '+e.message}
+    await new Promise(f=>setTimeout(f,cam==='shot'?250:80))}}
 function closeCam(){cam='';pend='';$('scan').hidden=true;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('reader').srcObject=null}
-$('sx').onclick=closeCam;$('bScan').onclick=()=>openCam('scan');
+$('sx').onclick=()=>{const m=cam;closeCam();if(m==='shot')tab('list')};$('bScan').onclick=()=>openCam('scan');
 /* ---------- fast photos: saved first, then read by the AI in the background ---------- */
 const needLoc=()=>{if($('loc').value.trim())return true;toast('اكتب المكان الأول');$('loc').focus();return false};
-$('bShot').onclick=()=>needLoc()&&openCam('shot');
+/* the running count: each photo adds what it sees to the same item in the same place */
+let topId=0;const top1=()=>items.find(t=>t.id===topId),place=()=>$('loc').value.trim()||'عام',keep=t=>P(st('readwrite').put(t)).catch(()=>toast('الحفظ فشل'));
+function tally(){const t=top1();$('tally').hidden=cam!=='shot'||!t;$('same').disabled=!t;$('lbtn').textContent='المكان: '+place();if(t){$('tn').textContent=qty(t);$('tname').textContent=[t.item,t.brand,t.model].filter(Boolean).join(' - ')+' ✎'}}
+function bump(t,n){if(t.mode==='S')for(let i=0;i<n;i++)t.serials.push({v:'',src:'count',ok:false});else t.loose=String(num(t.loose)+n)}
+function plus(){const t=top1();if(!t)return;bump(t,1);navigator.vibrate&&navigator.vibrate(30);keep(t);list();tally();$('smsg').textContent='+1'}
+$('same').onclick=$('tp').onclick=plus;
+$('tm').onclick=async()=>{const t=top1();if(!t)return;
+  if(qty(t)<=1){if(!confirm('تحذف '+t.item+'؟'))return;items=items.filter(z=>z!==t);await P(st('readwrite').delete(t.id));topId=0}
+  else if(t.mode==='S'){const i=t.serials.map(x=>!x.v).lastIndexOf(true);if(i<0)return toast('كل القطع ليها سيريال. احذف السيريال من القائمة');t.serials.splice(i,1);keep(t)}
+  else if(num(t.loose)){t.loose=String(num(t.loose)-1);keep(t)}else return toast('العدد من كراتين. عدّله من القائمة');
+  list();tally()};
+/* a corrected name is remembered, so the next photo of the same thing uses it */
+const alias=()=>{try{return JSON.parse(localStorage.gardAlias||'{}')}catch(e){return{}}},akey=t=>[t.item,t.brand,t.model].map(norm).join('|');
+$('tname').onclick=()=>{const t=top1(),v=t&&prompt('اسم الصنف',t.item);if(!v||!v.trim())return;const a=alias();a[t.ak||akey(t)]=v.trim();localStorage.gardAlias=JSON.stringify(a);t.item=v.trim();keep(t);list();tally()};
+$('lbtn').onclick=()=>{const v=prompt('المكان (مخزن / رف)',place());if(v&&v.trim()){$('loc').value=cur.loc=localStorage.gardLoc=v.trim();topId=0;tally()}};
+const like=(a,b)=>!norm(a)||!norm(b)||norm(a)===norm(b);
+function merge(z){const t=items.find(t=>t.loc===z.loc&&norm(t.item)===norm(z.item)&&like(t.brand,z.brand)&&like(t.model,z.model));
+  if(!t){items.push(z);return z}bump(t,qty(z));t.qok=false;t.brand=t.brand||z.brand;t.model=t.model||z.model;t.photo=t.photo||z.photo;return t}
+function serialTo(t,v){if(t.mode==='N'){const n=qty(t);t.mode='S';t.bx=t.per=t.loose='';t.serials=[];bump(t,n)}
+  const i=t.serials.findIndex(x=>!x.v),o={v,src:'scan',ok:true};if(i>=0)t.serials[i]=o;else t.serials.push(o);keep(t);list();tally()}
+function home(){if(cur.id)reset();openCam('shot')}
+$('bShot').onclick=$('nCam').onclick=home;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cam&&(!stream||stream.getVideoTracks()[0].readyState==='ended')){const m=cam;closeCam();openCam(m)}});
 function pic(src,w,h,max,q){const k=Math.min(1,max/Math.max(w,h)),c=el('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
 let lastId=0;const newId=()=>lastId=Math.max(Date.now(),lastId+1);
-async function enq(q,photo){const x={id:newId(),q,photo,loc:$('loc').value.trim(),date:new Date().toISOString()};await P(st('readwrite').put(x));queue.push(x);qshow();work()}
+async function enq(q,photo,one){const x={id:newId(),q,photo,one,loc:place(),date:new Date().toISOString()};await P(st('readwrite').put(x));queue.push(x);qshow();work()}
 $('shut').onclick=async()=>{const v=$('reader');if(!v.videoWidth)return;navigator.vibrate&&navigator.vibrate(40);
-  try{await enq(pic(v,v.videoWidth,v.videoHeight,1024,.8),pic(v,v.videoWidth,v.videoHeight,320,.7));$('smsg').textContent='اتصورت. مستني الـ AI: '+queue.length}catch(e){$('smsg').textContent='الصورة ماتحفظتش: '+e.message}};
-$('gal').onchange=$('nphoto').onchange=async e=>{const l=[...e.target.files];e.target.value='';if(!l.length||!needLoc())return;for(const f of l)try{await enq(await shrink(f,1024,.8),await shrink(f,320,.7))}catch(x){toast(x.message)}};
+  try{await enq(pic(v,v.videoWidth,v.videoHeight,1024,.8),pic(v,v.videoWidth,v.videoHeight,320,.7),true);v.animate([{opacity:.2},{opacity:1}],200);if(localStorage.gardKey)$('smsg').textContent='بيتعرف... ('+queue.length+')'}catch(e){$('smsg').textContent='الصورة ماتحفظتش: '+e.message}};
+$('gal').onchange=$('nphoto').onchange=async e=>{const l=[...e.target.files];const one=e.target.id==='nphoto';e.target.value='';if(!l.length)return;for(const f of l)try{await enq(await shrink(f,1024,.8),await shrink(f,320,.7),one)}catch(x){toast(x.message)}};
 function qshow(m,err){say('qmsg',queue.length?(m?m+' ':'')+'صور مستنية: '+queue.length:'',err)}
 async function work(){
   if(busy>=3||!queue.some(z=>!z.run))return;clearTimeout(qt);
@@ -299,14 +332,15 @@ async function work(){
   busy++;let x;if(queue.filter(z=>!z.run).length>1)setTimeout(work,0);
   try{while((x=queue.find(z=>!z.run))){x.run=true;
     qshow('الـ AI بيقرا الصور...');
-    const r=await ask(x.q,'You are helping with a warehouse stock count. List every distinct kind of stock item in the photo, ignoring the building, shelves holding the stock, and people. Return JSON {"items":['+SHAPE+']}. '+RULES());
+    const r=await ask(x.q,x.one?'You are helping with a warehouse stock count. Identify the ONE kind of stock item the camera is aimed at (the main subject, near the center). Ignore the table, shelf, hands, people and other things in the background. Mark every clearly visible unit of that item once. Return one JSON object: '+SHAPE.replace(/}$/,', "points": [[y,x],...] with the center of each unit from 0 to 1000}')+'. count must equal the number of points. '+RULES():'You are helping with a warehouse stock count. List every distinct kind of stock item in the photo, ignoring the building, shelves holding the stock, and people. Return JSON {"items":['+SHAPE+']}. '+RULES());
     if(!queue.includes(x))continue;
     const l=(Array.isArray(r)?r.flatMap(z=>Array.isArray(z?.items)?z.items:[z]):Array.isArray(r.items)?r.items:[r]).filter(i=>i&&typeof i.item==='string'&&i.item.trim()).slice(0,40);
-    if(!l.length)l.push({item:'صنف مش معروف',count:1});
-    const recs=l.map(i=>{const n=Math.min(500,num(i.count)||1),S=!!i.has_serial,t=k=>typeof i[k]==='string'?i[k].trim():'';
+    if(x.one)l.splice(1);if(!l.length)l.push({item:'صنف مش معروف',count:1});const al=alias();
+    let recs=l.map(i=>{const n=Math.min(500,(x.one&&Array.isArray(i.points)&&i.points.length)||num(i.count)||1),S=!!i.has_serial,t=k=>typeof i[k]==='string'?i[k].trim():'';
       return{...blank(),id:newId(),date:x.date,loc:x.loc,photo:x.photo,item:t('item'),type:t('type'),brand:t('brand'),model:t('model'),mode:S?'S':'N',loose:S?'':String(n),serials:S?Array.from({length:n},()=>({v:'',src:'count',ok:false})):[]}});
+    const seen=recs.map(z=>[z,qty(z)]);recs=[...new Set(recs.map(z=>{z.ak=akey(z);if(al[z.ak])z.item=al[z.ak];return merge(z)}))];if(x.one)topId=recs[0].id;
     const tx=db.transaction('items','readwrite'),o=tx.objectStore('items');recs.forEach(z=>o.put(z));o.delete(x.id);await new Promise((a,b)=>{tx.oncomplete=a;tx.onerror=tx.onabort=()=>b(Error('الحفظ فشل'))});
-    items.push(...recs);queue=queue.filter(z=>z!==x);list();if(cam==='shot')$('smsg').textContent='✓ '+recs.map(z=>z.item+' × '+qty(z)).join('، ')+(queue.length?' (مستني: '+queue.length+')':'')}
+    queue=queue.filter(z=>z!==x);list();if(cam==='shot'){tally();$('smsg').textContent='✓ '+seen.map(([z,n])=>z.item+' +'+n).join('، ')+(queue.length?' (مستني: '+queue.length+')':'')}}
     qshow()
   }catch(e){if(x)x.run=false;if(cam==='shot')$('smsg').textContent=e.message;qshow(e.message+'. هيجرب تاني لوحده بعد دقيقة.',1);clearTimeout(qt);qt=setTimeout(work,60000)}
   busy--}
@@ -317,7 +351,7 @@ function list(){
   const opts=(id,l)=>{const d=$(id);d.textContent='';[...new Set(l)].forEach(v=>{const o=el('option');o.value=v;d.append(o)})};
   opts('locs',items.map(t=>t.loc));opts('names',items.map(t=>t.item));opts('cats',CATS.concat(items.map(t=>t.type).filter(Boolean)));
   const q=$('q').value.trim().toLowerCase(),b=$('list');b.textContent='';
-  const s=[...items].sort((a,c)=>c.id-a.id).filter(t=>!q||[t.item,t.type,t.brand,t.model,t.loc,...t.serials.map(x=>x.v)].join(' ').toLowerCase().includes(q));
+  const s=[...items].sort((a,c)=>needs(c)-needs(a)||c.id-a.id).filter(t=>!q||[t.item,t.type,t.brand,t.model,t.loc,...t.serials.map(x=>x.v)].join(' ').toLowerCase().includes(q));
   if(!s.length)b.append(el('div','card',items.length?'مفيش نتيجة للبحث ده.':'لسه مفيش أصناف. ابدأ من "جرد".'));
   s.forEach(t=>{const c=el('div','card it'+(needs(t)?' rev-card':''));if(t.photo){const i=el('img');i.src=t.photo;i.alt='';c.append(i)}
     const x=el('div');x.append(el('strong','',t.item+' × '+qty(t)),el('small','',[t.brand,t.model,t.loc].filter(Boolean).join(' - ')));if(needs(t))x.append(el('small','','محتاج مراجعة'));
@@ -361,7 +395,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t
   cur=blank();cur.loc=localStorage.gardLoc||'';try{const d=JSON.parse(localStorage.gardDraft||'null');if(d&&Array.isArray(d.serials))cur={...cur,...d}}catch(e){}
   $('key').value=localStorage.gardKey||'';if(localStorage.gardV!=='4'){delete localStorage.gardModel;localStorage.gardV='4'}models(MODELS);tab('add');
   try{await openDb();navigator.storage?.persist?.()}catch(e){toast('المتصفح مانع الحفظ. افتح اللينك من Chrome عادي مش Incognito')}
-  fill();list();qshow();work()})();
+  fill();list();qshow();if(db&&localStorage.gardKey)home();else tab('set');work()})();
 </script>
 </body>
 </html>
