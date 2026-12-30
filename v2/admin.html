@@ -78,11 +78,11 @@
 <main id="editor" class="hidden">
   <div class="card tab" data-tab="agents">
     <h2>Agents</h2>
-    <p class="hint">Every PC that has the AI agent. Online = the PC was on and connected in the last 25 minutes.</p>
+    <p class="hint">Every PC that has the AI agent. Online = the PC is on and connected. It turns Offline within 12 minutes of being switched off.</p>
     <div class="sums" id="devSums"></div>
     <div class="tools">
       <input type="search" id="devFind" name="dev-search" autocomplete="off" placeholder="Search by PC, teacher or model" aria-label="Search the agents">
-      <select id="devState" aria-label="State"><option value="">All PCs</option><option value="online">Online</option><option value="offline">Offline</option><option value="old">Needs update</option><option value="failed">Setup problem</option></select>
+      <select id="devState" aria-label="State"><option value="">All PCs</option><option value="online">Online</option><option value="offline">Offline</option><option value="old">Needs update</option><option value="failed">Setup problem</option><option value="gone">Removed</option></select>
       <button class="btn" id="loadDevs">↻ Refresh</button>
       <button class="btn" id="csvDevs">⬇ Excel (CSV)</button>
     </div>
@@ -225,14 +225,15 @@ document.querySelectorAll("#side button").forEach(b => b.onclick = () => go(b.da
 let devs = [], devNow = Date.now(), newest = 0;
 async function loadDevs() {
   const box = $("devices"); if (!devs.length) box.replaceChildren(el("p", "hint", "Loading..."));
-  try { const t = await (await fetch("chat.py", { cache:"no-store" })).text(); newest = Number((t.match(/^VERSION = (\d+)/m) || [])[1] || 0); } catch (e) {}
+  if (!newest) try { const t = await (await fetch("chat.py", { cache:"no-store" })).text(); newest = Number((t.match(/^VERSION = (\d+)/m) || [])[1] || 0); } catch (e) {}
   try { const j = await call({ action:"getDevices", password }); devs = j.devices; devNow = j.now; }
   catch (e) { box.replaceChildren(el("p", "err", e.message)); return; }
   drawDevs();
 }
 const seen = d => Number(d.last_seen) || 0;
-const isOn = d => devNow - seen(d) < 25 * 60000;
-const isOld = d => newest > 0 && Number(d.version) > 0 && Number(d.version) < newest;
+const isGone = d => d.status === "removed";
+const isOn = d => !isGone(d) && devNow - seen(d) < 12 * 60000;
+const isOld = d => !isGone(d) && newest > 0 && Number(d.version) > 0 && Number(d.version) < newest;
 const isBad = d => d.status === "failed" || (d.status === "installing" && devNow - seen(d) > 45 * 60000);
 function ago(ms) {
   if (!ms) return "never"; const m = Math.max(0, Math.round((devNow - ms) / 60000));
@@ -240,19 +241,19 @@ function ago(ms) {
 }
 function shownDevs() {
   const q = $("devFind").value.trim().toLowerCase(), s = $("devState").value;
-  const test = { online:isOn, offline:d => !isOn(d), old:isOld, failed:isBad }[s] || (() => true);
+  const test = { online:isOn, offline:d => !isOn(d) && !isGone(d), gone:isGone, old:isOld, failed:isBad }[s] || (() => true);
   return devs.filter(d => test(d) && (!q || [d.pc, d.user, d.model, d.serial, d.ip].join(" ").toLowerCase().includes(q))).sort((a, b) => isOn(b) - isOn(a) || a.pc.localeCompare(b.pc));
 }
 function drawDevs() {
-  const n = f => devs.filter(f).length, on = n(isOn); $("n-agents").textContent = devs.length ? on + "/" + devs.length : "";
-  $("devSums").replaceChildren(...[[devs.length, "PCs"], [on, "online"], [devs.length - on, "offline"], [n(isOld), "need update"], [n(isBad), "setup problems"]]
+  const n = f => devs.filter(f).length, on = n(isOn); $("n-agents").textContent = devs.length ? on + "/" + (devs.length - n(isGone)) : "";
+  $("devSums").replaceChildren(...[[devs.length - n(isGone), "PCs"], [on, "online"], [devs.length - n(isGone) - on, "offline"], [n(isOld), "need update"], [n(isBad), "setup problems"]]
     .map(([x, t]) => { const d = el("span"); d.append(el("b", "", x), t); return d; }));
   const box = $("devices"), open = new Set([...box.querySelectorAll("details[open]")].map(x => x.dataset.id)), list = shownDevs(); box.replaceChildren();
   if (!list.length) box.append(el("p", "hint", devs.length ? "Nothing matches your search." : "No PCs yet. Run setup.cmd on a PC and it appears here."));
   list.forEach(d => {
     const mine = logs.filter(x => x.pc === d.pc && x.user === d.user), row = el("details", "ses" + (isOn(d) ? " on-line" : "")), s = el("summary"); row.dataset.id = d.id; row.open = open.has(d.id);
-    const tag = isBad(d) ? ["Setup problem", "bad"] : d.status === "installing" ? ["Installing", "wait"] : isOld(d) ? ["Needs update", "wait"] : isOn(d) ? ["Online", "good"] : ["Offline", ""];
-    s.append(el("span", "pcname", d.pc || "?"), el("span", "", d.user), el("span", "when", isOn(d) ? "Online now" : "Seen " + ago(seen(d))), el("span", "tag " + tag[1], tag[0])); row.append(s);
+    const tag = isGone(d) ? ["Removed", ""] : isBad(d) ? ["Setup problem", "bad"] : d.status === "installing" ? ["Installing", "wait"] : isOld(d) ? ["Needs update", "wait"] : isOn(d) ? ["Online", "good"] : ["Offline", ""];
+    s.append(el("span", "pcname", d.pc || "?"), el("span", "", d.user), el("span", "when", isGone(d) ? "Removed " + ago(seen(d)) : isOn(d) ? "Online now" : "Seen " + ago(seen(d))), el("span", "tag " + tag[1], tag[0])); row.append(s);
     const m = el("div", "more"), f = el("dl", "facts");
     if (d.error || isBad(d)) m.append(el("div", "txt blocked", "Setup stopped. " + (d.error || "It never finished.") + " Details are in C:\\ParkwayAI\\setup.log on that PC."));
     [["Agent version", d.version && d.version + (isOld(d) ? " (newest is " + newest + ", updates when the agent is opened)" : "")], ["Installed", d.installed], ["Agent last opened", Number(d.last_open) ? ago(Number(d.last_open)) : "never"],
@@ -270,7 +271,7 @@ function csvDevs() {
   const cols = ["pc", "user", "state", "last_seen", "version", "installed", "status", "error", "os", "model", "serial", "ram", "disk", "ip"];
   saveCsv("ai-agents.csv", cols, shownDevs().map(d => Object.assign({}, d, { state: isOn(d) ? "online" : "offline", last_seen: seen(d) ? new Date(seen(d)).toLocaleString("sv") : "" })));
 }
-setInterval(() => { if (password && !document.hidden && document.querySelector('.tab.on[data-tab="agents"]')) loadDevs(); }, 60000);
+setInterval(() => { if (password && !document.hidden && document.querySelector('.tab.on[data-tab="agents"]')) loadDevs(); }, 120000);
 
 let logs = [];
 const STATES = { solved:["Solved","good"], "not solved":["Not solved","bad"], "sent to IT":["Needs IT","bad"], failed:["Failed","bad"],
