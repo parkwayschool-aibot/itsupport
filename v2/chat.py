@@ -8,7 +8,7 @@ import tkinter as tk
 import yaml
 from openai import OpenAI
 
-VERSION = 2026123007                              # raise this number in every new version, PCs update only to a higher one
+VERSION = 2026123008                              # raise this number in every new version, PCs update only to a higher one
 BASE = os.path.dirname(os.path.abspath(__file__))
 UFO = r"C:\ParkwayAI\UFO"
 PY = r"C:\ParkwayAI\python\python.exe"            # portable Python (deployed copy)
@@ -67,7 +67,8 @@ agent stops and the teacher signs in. The agent may fill or change form fields b
 To fill a form, first ask the teacher exactly what to change (field and new value).
 SPEED: in "task" use the shortest path. For Windows settings use "open" with the settings link: ms-settings:sound, ms-settings:privacy-microphone, ms-settings:privacy-webcam,
 ms-settings:display, ms-settings:printers, ms-settings:network-wifi, ms-settings:network-airplanemode,
-ms-settings:notifications, ms-settings:regionlanguage. Keep the task to the few exact steps needed.
+ms-settings:notifications, ms-settings:regionlanguage, ms-settings:easeofaccess-display (text too small: drag the Text size slider to about
+150%, then press Apply next to it), ms-settings:easeofaccess-mousepointer (mouse pointer too small). Keep the task to the few exact steps needed.
 "open" (optional, with "fix"): ONE web address, ms-settings: link, mailto: link, shell:MyComputerFolder or a drive like D:\\ (no other kind, e.g. never outlook:). It is opened instantly before the agent starts,
 so ALWAYS use it when the first step is a website, a Settings page or File Explorer (for apps leave it empty). Then "task" starts from the page that is already
 open and must not open it again. If opening the page is all that is needed, leave "task" empty.
